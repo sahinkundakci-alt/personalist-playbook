@@ -114,35 +114,28 @@
         </div>
 
         <div class="toolbar" id="playbookToolbar">
-          <div class="tool-row">
-            <div class="tool-group" id="toolGroup">
-              <button class="tool-btn" data-tool="move">✢ Taşı</button>
-              <button class="tool-btn active" data-tool="cut">➔ Koşu</button>
-              <button class="tool-btn" data-tool="dribble">〰 Dripling</button>
-              <button class="tool-btn" data-tool="pass">--- Pas</button>
-              <button class="tool-btn" data-tool="screen">⊥ Perde</button>
-              <button class="tool-btn pnr-special" data-tool="pnr">⚡ P&amp;R</button>
-              <button class="tool-btn" data-tool="shoot">◎ Şut</button>
-              <button class="tool-btn" data-tool="erase">⌫ Sil</button>
-            </div>
-            <div class="tool-group">
-              <button class="tool-btn" data-act="undo">↩ Geri</button>
-              <button class="tool-btn" data-act="clear">✕ Temizle</button>
-            </div>
+          <div class="tool-strip">
+            <button class="tool-btn" data-tool="move" title="Taşı">✢<span>Taşı</span></button>
+            <button class="tool-btn active" data-tool="cut" title="Koşu">➔<span>Koşu</span></button>
+            <button class="tool-btn" data-tool="dribble" title="Dripling">〰<span>Drip</span></button>
+            <button class="tool-btn" data-tool="pass" title="Pas">⇢<span>Pas</span></button>
+            <button class="tool-btn" data-tool="screen" title="Perde">⊥<span>Perde</span></button>
+            <button class="tool-btn pnr-special" data-tool="pnr" title="Pick &amp; Roll">⚡<span>P&amp;R</span></button>
+            <button class="tool-btn" data-tool="shoot" title="Şut">◎<span>Şut</span></button>
+            <button class="tool-btn" data-tool="erase" title="Sil">⌫<span>Sil</span></button>
+            <button class="tool-btn" data-act="undo" title="Geri al">↩<span>Geri</span></button>
+            <button class="tool-btn more" data-act="tool-more" title="Oyuncu ekle, görünüm, renkler">⋯<span>Ekle</span></button>
           </div>
-          <div class="tool-row">
-            <div class="tool-group">
-              <button class="tool-btn" data-tool="addOff">+ Hücum</button>
-              <button class="tool-btn" data-tool="addDef">+ Savunma</button>
-              <button class="tool-btn" data-tool="addBall">● Top</button>
-              <button class="tool-btn" data-act="place5">⚡ 5v0</button>
-              <button class="tool-btn" data-act="place55">⚡ 5v5</button>
-            </div>
-            <div class="tool-group">
-              <button class="tool-btn mode-switch" id="displayModeBtn" data-act="display-mode">Görünüm: 1-5</button>
-              <label class="color-picker-wrap">H <input type="color" id="offColorPicker"></label>
-              <label class="color-picker-wrap">S <input type="color" id="defColorPicker"></label>
-            </div>
+          <div class="tool-more" id="toolMore" hidden>
+            <button class="tool-btn" data-tool="addOff">+ Hücum</button>
+            <button class="tool-btn" data-tool="addDef">+ Savunma</button>
+            <button class="tool-btn" data-tool="addBall">● Top</button>
+            <button class="tool-btn" data-act="place5">⚡ 5v0</button>
+            <button class="tool-btn" data-act="place55">⚡ 5v5</button>
+            <button class="tool-btn mode-switch" id="displayModeBtn" data-act="display-mode">Görünüm: 1-5</button>
+            <label class="color-picker-wrap">H <input type="color" id="offColorPicker"></label>
+            <label class="color-picker-wrap">S <input type="color" id="defColorPicker"></label>
+            <button class="tool-btn" data-act="clear">✕ Temizle</button>
           </div>
         </div>
 
@@ -278,6 +271,21 @@
       </div>
     </div>
     <div class="lv-next" id="lvNext"></div>
+  </div>
+</div>
+
+<!-- Önizleme -->
+<div class="pv" id="pv" hidden>
+  <div class="pv-top">
+    <button class="lv-small" data-act="pv-prev" id="pvPrev">‹ Önceki</button>
+    <span class="pv-pos" id="pvPos"></span>
+    <button class="lv-small" data-act="pv-next" id="pvNext">Sonraki ›</button>
+    <span class="pv-spacer"></span>
+    <button class="lv-small" data-act="pv-close">✕ Kapat</button>
+  </div>
+  <div class="pv-body">
+    <div class="pv-board" id="pvBoard"></div>
+    <div class="pv-info" id="pvInfo"></div>
   </div>
 </div>
 

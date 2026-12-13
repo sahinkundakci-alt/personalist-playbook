@@ -399,3 +399,87 @@ div.note-lbl{flex-direction:row;align-items:center;gap:6px}
 .src{font-size:12px!important;color:var(--muted)}.src a{color:#0369a1}
 .seg.tabs button{font-size:15px}
 @media (max-width:600px){.lib-item.pool{grid-template-columns:64px minmax(0,1fr)}.lib-thumb{width:64px}.lib-act{grid-column:1/-1;flex-direction:row}}
+
+/* tek sıra araç şeridi */
+.toolbar{padding:4px 5px;gap:4px}
+.tool-strip{display:flex;gap:2px;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tool-strip::-webkit-scrollbar{display:none}
+.tool-strip .tool-btn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.05;padding:3px 1px;min-height:40px;font-size:calc(15px*var(--font-scale));overflow:hidden}
+.tool-strip .tool-btn span{font-size:calc(9px*var(--font-scale));font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tool-strip .tool-btn.more{background:#fff7ed;border-color:#fdba74;color:#c2410c}
+.tool-more{display:flex;flex-wrap:wrap;gap:3px;padding-top:4px;border-top:1px dashed var(--border)}
+.tool-more[hidden]{display:none}
+/* önizleme */
+.pv{position:fixed;inset:0;z-index:9996;background:#0f0f10;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px;gap:8px}
+.pv-top{display:flex;align-items:center;gap:6px;color:#e5e5e5}
+.pv-pos{font-weight:800;font-size:13px;color:#bbb}
+.pv-spacer{flex:1}
+.pv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;overflow:hidden}
+.pv-board{overflow-y:auto;min-height:0}
+.pv-board .left-court-pane{width:100%!important;max-width:none!important;min-width:0}
+.pv-info{background:#fff;border-radius:10px;padding:12px;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.pv-info h2{font-family:var(--cond);font-size:28px;font-weight:800;line-height:1.05;color:var(--dark)}
+.pv-info .aka{font-size:14px}
+.pv-info .pv-meta{display:flex;flex-wrap:wrap;gap:4px}
+.pv-info .pv-meta span{background:#f1f5f9;border:1px solid var(--border);border-radius:5px;padding:3px 7px;font-size:12px;font-weight:800}
+.pv-info p{line-height:1.45}
+.pv-info label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:800;color:var(--muted)}
+.pv-info input,.pv-info textarea,.pv-info select{border:1px solid var(--border);border-radius:6px;padding:7px;font-size:15px;font-weight:600;width:100%;background:#fff;color:var(--text)}
+.pv-info textarea{min-height:70px;resize:vertical;line-height:1.35}
+.pv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.pv-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid #e2e8f0}
+.pv-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pv-add select{flex:1;min-width:150px;border:1px solid var(--border);border-radius:6px;padding:8px;font-size:15px}
+.mine-tag{background:#7c3aed;color:#fff;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:800;margin-left:4px}
+.edit-tag{background:#f59e0b;color:#111;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:800;margin-left:4px}
+body.pv-ro .pv .toolbar,body.pv-ro .pv #courtToggleContainer,body.pv-ro .pv .add-frame-btn,body.pv-ro .pv .thumb-top button,body.pv-ro .pv .corner-resizer,body.pv-ro .pv .thumb-resizer,.pv #videoModeBtn,.pv #coachBoardBtn{display:none!important}
+#modal.top{z-index:9999}
+@media (max-width:760px){.pv-body{grid-template-columns:minmax(0,1fr);overflow-y:auto}.pv-board,.pv-info{overflow:visible}}
+
+/* koyu tema: gri tonları */
+html[data-theme=dark]{color-scheme:dark;--text:#e6e6e6;--muted:#a3a3a3;--border:#454545}
+html[data-theme=dark] body{background:#161616}
+html[data-theme=dark] .control-bar{background:linear-gradient(135deg,#2b2b2b,#1c1c1c)}
+html[data-theme=dark] .ctrl-select,html[data-theme=dark] .timer-pill,html[data-theme=dark] .scale-pill{background:#111}
+html[data-theme=dark] .app-container{background:#202020;border-color:#333}
+html[data-theme=dark] .header-top-row{border-color:#333}
+html[data-theme=dark] .editable-main-title,html[data-theme=dark] .editable-sub-team,html[data-theme=dark] .val-in,html[data-theme=dark] .pill-label,html[data-theme=dark] .drill-title-input,html[data-theme=dark] .tray-title,html[data-theme=dark] .roster-header input,html[data-theme=dark] .box-title,html[data-theme=dark] .player-name-in,html[data-theme=dark] .editable-sec-header{color:#e6e6e6}
+html[data-theme=dark] .badge-box,html[data-theme=dark] .info-pill,html[data-theme=dark] .mini-action-btn,html[data-theme=dark] .add-drill-btn,html[data-theme=dark] .player-chip,html[data-theme=dark] .matchups-textarea,html[data-theme=dark] .tool-btn,html[data-theme=dark] .color-picker-wrap,html[data-theme=dark] .time-badge,html[data-theme=dark] .mini-sel{background:#2c2c2c;border-color:#454545;color:#e6e6e6}
+html[data-theme=dark] .badge-box input,html[data-theme=dark] .info-pill input,html[data-theme=dark] .time-badge input{color:#e6e6e6}
+html[data-theme=dark] .board-panel,html[data-theme=dark] .section-card,html[data-theme=dark] .roster-box,html[data-theme=dark] .diagrams-tray,html[data-theme=dark] .thumb-card{background:#262626;border-color:#3a3a3a}
+html[data-theme=dark] .board-header,html[data-theme=dark] .section-bar{background:linear-gradient(135deg,#353535,#262626)}
+html[data-theme=dark] .toolbar{background:#2a2a2a;border-color:#3a3a3a}
+html[data-theme=dark] .tool-btn.active{background:#ea580c;border-color:#ea580c;color:#fff}
+html[data-theme=dark] .tool-btn.mode-switch{background:#2f3a40;border-color:#4b5b63;color:#bfe3f2}
+html[data-theme=dark] .tool-strip .tool-btn.more,html[data-theme=dark] .mini-action-btn.accent,html[data-theme=dark] .tool-btn.pnr-special{background:#3a2a1c;border-color:#7c4a1e;color:#fdba74}
+html[data-theme=dark] .drill-item{background:#2c2c2c;border-color:#3f3f3f}
+html[data-theme=dark] .drill-item.selected{background:#3a2c20;border-color:#ea580c}
+html[data-theme=dark] .drill-sub{color:#a3a3a3}
+html[data-theme=dark] .drill-detail textarea,html[data-theme=dark] .drill-detail input,html[data-theme=dark] .drill-detail select{background:#1e1e1e;border-color:#454545;color:#e6e6e6}
+html[data-theme=dark] .clock-badge{background:#22333b;color:#8fd3f4}
+html[data-theme=dark] .frame-count-badge{background:#3a2a1c;border-color:#7c4a1e}
+html[data-theme=dark] .drill-btn{background:#23362a;border-color:#2f6b43;color:#86efac}
+html[data-theme=dark] .drill-btn.live{background:#16a34a;color:#fff}
+html[data-theme=dark] .drill-btn.edit{background:#333;border-color:#555;color:#ddd}
+html[data-theme=dark] .roster-header{background:linear-gradient(135deg,#333,#2a2a2a);border-color:#3a3a3a}
+html[data-theme=dark] .pos-sel{background:#3a3a3a;color:#e6e6e6}
+html[data-theme=dark] .lvl-sel{background:#4a3f1f;color:#fde68a}
+html[data-theme=dark] .att-btn.geldi{background:#203a29;color:#86efac}html[data-theme=dark] .att-btn.yok{background:#333;color:#999}html[data-theme=dark] .att-btn.sakat{background:#432020;color:#fca5a5}
+html[data-theme=dark] .player-chip.sakat{background:#2e2020;border-color:#7f1d1d}
+html[data-theme=dark] .dot{background:#2c2c2c;border-color:#555;color:#ccc}
+html[data-theme=dark] .modal-card,html[data-theme=dark] .pv-info{background:#262626;color:#e6e6e6}
+html[data-theme=dark] .modal-card h3,html[data-theme=dark] .pv-info h2{color:#f2f2f2}
+html[data-theme=dark] .modal-card p{color:#b5b5b5}
+html[data-theme=dark] .m-btn,html[data-theme=dark] .seg button{background:#333;border-color:#4a4a4a;color:#e6e6e6}
+html[data-theme=dark] .seg button.on{background:#ea580c;border-color:#ea580c;color:#fff}
+html[data-theme=dark] .m-btn.primary{background:#ea580c;border-color:#ea580c}html[data-theme=dark] .m-btn.green{background:#16a34a;border-color:#16a34a}html[data-theme=dark] .m-btn.danger{background:#b91c1c;border-color:#b91c1c}
+html[data-theme=dark] .m-input,html[data-theme=dark] .m-code,html[data-theme=dark] .pv-info input,html[data-theme=dark] .pv-info textarea,html[data-theme=dark] .pv-info select,html[data-theme=dark] .pv-add select{background:#1e1e1e;border-color:#4a4a4a;color:#e6e6e6}
+html[data-theme=dark] .lib-item{border-color:#3f3f3f;background:#2c2c2c}
+html[data-theme=dark] .lib-item.open{background:#33291f}
+html[data-theme=dark] .team-card{background:#2c2c2c}html[data-theme=dark] .team-card li{background:#333;border-color:#4a4a4a}
+html[data-theme=dark] .rep-kpi{background:#2f2f2f}html[data-theme=dark] .rep-kpi b{color:#f2f2f2}
+html[data-theme=dark] .rep-table th,html[data-theme=dark] .rep-table td{border-color:#3a3a3a}
+html[data-theme=dark] .bar-track{background:#3a3a3a}
+html[data-theme=dark] .pv-info .pv-meta span{background:#333;border-color:#4a4a4a}
+html[data-theme=dark] .pv-actions{border-color:#3a3a3a}
+html[data-theme=dark] .tool-more{border-color:#454545}

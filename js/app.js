@@ -67,7 +67,7 @@ const seedLibrary = () => [
   newDrill({ title: 'Su Molası', cat: 'diger', duration: 2, transition: 0, autoStart: true, desc: 'Kısa mola.' })
 ];
 
-let db = { sessions: [], lastActiveId: null, ui: {}, library: [], pool: {} };
+let db = { sessions: [], lastActiveId: null, ui: {}, library: [], pool: {}, poolEdits: {}, customPool: [] };
 const UI_DEFAULT = { zoom: 0.92, fontScale: 0.88, thumbWidth: 140, displayMode: 'number', offColor: '#dc2626', defColor: '#1e3a8a', showLevels: false, hintSeen: 0 };
 let ui = { ...UI_DEFAULT };
 let curId = null;
@@ -105,6 +105,8 @@ function load() {
       db.sessions = p.sessions || [];
       db.library = p.library || [];
       db.pool = p.poolState || {};
+      db.poolEdits = p.poolEdits || {};
+      db.customPool = p.customPool || [];
       curId = p.lastActiveId;
       ui = Object.assign({ ...UI_DEFAULT }, p.uiSettings || p.ui || {});
     } catch (e) { db.sessions = []; }
@@ -119,14 +121,14 @@ function load() {
 let saveTimer = null;
 function save(now) {
   clearTimeout(saveTimer);
-  const go = () => { if (!lsSet(KEY, JSON.stringify({ lastActiveId: curId, uiSettings: ui, sessions: db.sessions, library: db.library, poolState: db.pool }))) toast('⚠ Kayıt yapılamadı (depolama dolu olabilir)'); };
+  const go = () => { if (!lsSet(KEY, JSON.stringify({ lastActiveId: curId, uiSettings: ui, sessions: db.sessions, library: db.library, poolState: db.pool, poolEdits: db.poolEdits, customPool: db.customPool }))) toast('⚠ Kayıt yapılamadı (depolama dolu olabilir)'); };
   if (now) go(); else saveTimer = setTimeout(go, 250);
 }
 
 /* ---------- seçili drill/adım ---------- */
 let aS = 0, aD = 0, aF = 0, editId = null;
 const sections = () => S().sections;
-function drill() { const secs = sections(); if (!secs[aS]) aS = 0; const sec = secs[aS]; if (!sec.drills.length) sec.drills.push(newDrill()); if (!sec.drills[aD]) aD = 0; return sec.drills[aD]; }
+function drill() { if (pv) return pv.drill; const secs = sections(); if (!secs[aS]) aS = 0; const sec = secs[aS]; if (!sec.drills.length) sec.drills.push(newDrill()); if (!sec.drills[aD]) aD = 0; return sec.drills[aD]; }
 function frame() { const d = drill(); if (!d.frames.length) d.frames.push(emptyFrame()); if (!d.frames[aF]) aF = 0; return d.frames[aF]; }
 
 /* ---------- bildirim & pencere ---------- */
@@ -137,9 +139,10 @@ function openModal(html, onBind) {
   if (onBind) onBind($('modalCard'));
   const f = $('modalCard').querySelector('[autofocus]'); if (f) f.focus();
 }
-function closeModal(v) { $('modal').hidden = true; $('modalCard').innerHTML = ''; const c = modalClose; modalClose = null; if (c) c(v); }
+function closeModal(v) { $('modal').hidden = true; $('modal').classList.remove('top'); $('modalCard').innerHTML = ''; const c = modalClose; modalClose = null; if (c) c(v); }
 function dialog(title, text, buttons) {
   return new Promise(res => {
+    if (pv) $('modal').classList.add('top');
     modalClose = res;
     openModal(`<h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}<div class="m-actions">${buttons.map((b, i) => `<button class="m-btn ${b.cls || ''}" data-mv="${i}">${esc(b.t)}</button>`).join('')}</div>`, card => {
       card.querySelectorAll('[data-mv]').forEach(btn => btn.onclick = () => closeModal(buttons[+btn.dataset.mv].v));
@@ -152,7 +155,14 @@ $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeMo
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(false); });
 
 /* ---------- UI ayarları ---------- */
+function applyTheme() {
+  const dark = ui.theme === 'dark' || (ui.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1c1c1c' : '#1e293b');
+}
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => ui.theme === 'auto' && applyTheme()); } catch (e) { }
 function applyUI() {
+  applyTheme();
   const r = document.documentElement.style;
   r.setProperty('--ui-zoom', ui.zoom); r.setProperty('--font-scale', ui.fontScale); r.setProperty('--thumb-width', (ui.thumbWidth || 118) + 'px');
   $('zoomLabel').textContent = `Sayfa %${Math.round(ui.zoom * 100)}`;
@@ -261,7 +271,7 @@ function thumbURL(f) {
 
 function loadDrillToBoard() {
   stopAnim(); selTok = null;
-  const sec = sections()[aS], d = drill(), f = frame();
+  const sec = pv ? { title: pv.edit ? 'DÜZENLEME' : 'ÖNİZLEME', drills: [drill()] } : sections()[aS], d = drill(), f = frame();
   const secTotal = sec.drills.reduce((a, x) => a + (+x.duration || 0), 0);
   $('activeSectionLabel').textContent = `${aS + 1}. ${sec.title} (${secTotal} DK)`;
   $('activeDrillLabel').textContent = `${aS + 1}.${aD + 1} ${d.title} · Adım ${aF + 1}/${d.frames.length}`;
@@ -316,6 +326,7 @@ function hitLine(f, p) { let best = -1, bd = 0.5; f.lines.forEach((l, i) => { fo
 function nextNum(f, team) { for (let n = 1; n <= 5; n++) if (!f.tokens.some(t => t.team === team && t.num === n)) return n; return f.tokens.filter(t => t.team === team).length + 1; }
 
 canvas.addEventListener('pointerdown', e => {
+  if (pv && !pv.edit) return;
   if (isAnim) stopAnim();
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -558,6 +569,7 @@ function drillDetail(d, s, i) {
     <div class="dd-actions">
       <button class="mini-action-btn accent" data-act="matchup-open">👥 Eşleşme: ${esc(m)}</button>
       <button class="mini-action-btn" data-act="drill-to-lib" ${a}>📚 Kütüphaneye kaydet</button>
+      <button class="mini-action-btn" data-act="drill-to-pool" ${a}>⇪ Havuza gönder</button>
       <button class="mini-action-btn" data-act="drill-dup" ${a}>⧉ Kopyala</button>
       <button class="mini-action-btn" data-act="drill-up" ${a}>↑</button>
       <button class="mini-action-btn" data-act="drill-down" ${a}>↓</button>
@@ -696,88 +708,187 @@ function poolToDrill(it) {
   return newDrill({ title: it.title, cat: it.cat, duration: it.duration || (it.kind === 'set' ? 5 : 8), transition: 1, intensity: it.intensity || 3, players: it.players || '', equip: it.equip || '',
     desc: it.desc + (extra ? '\n' + extra : ''), points: it.points || '', frames: clone(it.frames), poolId: it.id });
 }
+const SET_CATS = ['blob', 'slob', 'yarisaha'];
+const effItem = it => { const e = db.poolEdits[it.id]; return e ? { ...it, ...e, _edited: true } : it; };
+async function allPool() { const P = await loadPool(); return [...db.customPool.map(x => ({ ...x, _mine: true })), ...P.items.map(effItem)]; }
+function addDrillToDay(d, secIdx) {
+  const sec = sections()[secIdx] || sections()[0]; const si = sections().indexOf(sec); const at = si === aS ? aD + 1 : sec.drills.length;
+  sec.drills.splice(at, 0, d); aS = si; aD = at; aF = 0; sec.open = true;
+  renderSections(); loadDrillToBoard(); save(); toast(`"${d.title}" antrenmana eklendi`);
+}
+let libCtx = null;
 function openLibrary(targetSec = aS, tab = ui.libTab || 'lib') {
-  let q = '', cat = '', st = '', sort = 'use', open = null;
+  let q = '', cat = '', st = '', sort = 'use';
   const thumbCache = new Map();
-  const addToDay = d => {
-    const sec = sections()[targetSec]; const at = targetSec === aS ? aD + 1 : sec.drills.length;
-    sec.drills.splice(at, 0, d); aS = targetSec; aD = at; aF = 0; sec.open = true;
-    renderSections(); loadDrillToBoard(); save(); toast(`"${d.title}" güne eklendi`);
-  };
   const draw = async () => {
-    ui.libTab = tab;
+    ui.libTab = tab; libCtx = { targetSec, draw };
     const isPool = tab !== 'lib';
     let list, cats;
-    if (!isPool) {
-      list = db.library.map(d => ({ ...d, kind: 'lib', _id: d.id }));
-      cats = CATS.filter(c => list.some(d => d.cat === c.k));
-    } else {
-      const P = await loadPool();
-      const all = P.items.filter(it => it.kind === (tab === 'set' ? 'set' : 'drill')).map(it => ({ ...it, _id: it.id }));
-      cats = CATS.filter(c => all.some(d => d.cat === c.k)); list = all;
-    }
+    if (!isPool) { list = db.library.map(d => ({ ...d, _id: d.id })); }
+    else { list = (await allPool()).filter(it => it.kind === (tab === 'set' ? 'set' : 'drill')).map(it => ({ ...it, _id: it.id })); }
+    cats = CATS.filter(c => list.some(d => d.cat === c.k));
     const lq = q.toLocaleLowerCase('tr');
-    list = list.filter(d => (!cat || d.cat === cat) && (!st || pst(d._id).st === st) && (!lq || [d.title, d.aka, d.desc, d.points].join(' ').toLocaleLowerCase('tr').includes(lq)));
+    list = list.filter(d => (!cat || d.cat === cat) && (!st || (st === 'mine' ? d._mine : st === 'edited' ? d._edited : pst(d._id).st === st)) && (!lq || [d.title, d.aka, d.desc, d.points].join(' ').toLocaleLowerCase('tr').includes(lq)));
     const byUse = (a, b) => (pst(b._id).uses - pst(a._id).uses) || (pst(b._id).last - pst(a._id).last) || a.title.localeCompare(b.title, 'tr');
     list.sort(sort === 'use' ? byUse : sort === 'level' ? ((a, b) => (a.level || 1) - (b.level || 1) || a.title.localeCompare(b.title, 'tr')) : ((a, b) => a.title.localeCompare(b.title, 'tr')));
-    const total = list.length; const shown = list.slice(0, 120);
+    const total = list.length; const shown = list.slice(0, 150);
+    const ids = list.map(d => d._id);
     const item = d => {
-      const ps = pst(d._id); const c = catOf(d.cat); const isOpen = open === d._id;
+      const ps = pst(d._id); const c = catOf(d.cat);
       const meta = [c.n, d.age, d.level ? 'Seviye ' + d.level : '', d.players, (+d.duration ? +d.duration + ' dk' : ''), d.frames?.length > 1 ? d.frames.length + ' adım' : ''].filter(Boolean).join(' · ');
-      const pts = (d.points || '').split('\n').filter(Boolean);
-      return `<div class="lib-item pool ${isOpen ? 'open' : ''}" style="--cat:${c.c}" data-open="${esc(d._id)}">
+      return `<div class="lib-item pool" style="--cat:${c.c}" data-open="${esc(d._id)}">
         <img class="lib-thumb" data-thumb="${esc(d._id)}" alt="" src="data:,">
-        <div class="lib-main"><b>${esc(d.title)}</b>${d.aka && d.aka !== d.title ? ` <small class="aka">${esc(d.aka)}</small>` : ''}
+        <div class="lib-main"><b>${esc(d.title || '(adsız)')}</b>${d.aka && d.aka !== d.title ? ` <small class="aka">${esc(d.aka)}</small>` : ''}${d._mine ? '<span class="mine-tag">Benim</span>' : ''}${d._edited ? '<span class="edit-tag">Düzenlendi</span>' : ''}
           <div class="lib-meta">${esc(meta)}${isPool || ps.uses ? ` · <span class="st-dot" style="background:${ST_CLR[ps.st]}"></span>${isPool ? ST_LBL[ps.st] : ''}${ps.uses ? ' · ' + ps.uses + '× kullanıldı' : ''}` : ''}</div>
-          ${isOpen ? `<p>${esc(d.desc)}</p>${pts.length ? `<div class="m-label">${d.kind === 'set' ? 'Okuma opsiyonları' : 'Öğretim noktaları'}</div><ul class="warn-list">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-            ${d.use ? `<p><b>Kullanım:</b> ${esc(d.use)}</p>` : ''}${d.mistakes ? `<p><b>Sık hata:</b> ${esc(d.mistakes)}</p>` : ''}${d.variation ? `<p><b>Varyasyon:</b> ${esc(d.variation)}</p>` : ''}
-            ${d.sources?.length ? `<p class="src">Kaynaklar (konu sayfaları): ${d.sources.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`).join(' · ')}</p>` : ''}
-            <div class="row-gap">${isPool ? `<button class="m-btn" data-st="ok">✓ Onayla</button><button class="m-btn" data-st="fix">⚠ Düzeltilecek</button><button class="m-btn" data-st="new">↺ Kontrol edilmedi</button>` : ''}</div>` : `<p class="lib-desc">${esc(d.desc)}</p>`}
-        </div>
-        <div class="lib-act"><button class="m-btn green" data-add="${esc(d._id)}">+ Güne</button>${isPool ? `<button class="m-btn" data-fav="${esc(d._id)}" title="Kütüphaneme al">⭐</button>` : `<button class="m-btn" data-del="${esc(d._id)}" aria-label="Sil">🗑</button>`}</div>
+          <p class="lib-desc">${esc(d.desc)}</p></div>
+        <div class="lib-act"><button class="m-btn green" data-add="${esc(d._id)}">+ Güne</button><button class="m-btn" data-open-btn="${esc(d._id)}">👁 Önizle</button></div>
       </div>`;
     };
     openModal(`<h3>📚 ${tab === 'lib' ? 'Kütüphanem' : tab === 'set' ? 'Set Havuzu' : 'Drill Havuzu'}</h3>
       <div class="seg tabs"><button class="${tab === 'lib' ? 'on' : ''}" data-tab="lib">Kütüphanem</button><button class="${tab === 'drill' ? 'on' : ''}" data-tab="drill">Drill Havuzu</button><button class="${tab === 'set' ? 'on' : ''}" data-tab="set">Set Havuzu</button></div>
-      <p>Eklenecek bölüm: <b>${esc(sections()[targetSec]?.title || '')}</b>${isPool ? ' · Havuzdaki metinler kaynaklardan derlenip yeniden yazıldı. Kontrol ettikçe durumunu işaretle.' : ''}</p>
+      <p>Eklenecek bölüm: <b>${esc(sections()[targetSec]?.title || '')}</b> · Bir öğeye dokun: önizleme açılır, oradan inceler, düzenler veya eklersin.</p>
+      ${isPool ? `<div class="row-gap"><button class="m-btn primary" data-new="${tab}">+ Yeni ${tab === 'set' ? 'Set' : 'Drill'} (havuza)</button></div>` : ''}
       <input class="m-input" id="libQ" placeholder="Ara (ad, açıklama, öğretim noktası)…" value="${esc(q)}">
       <div class="seg"><button class="${!cat ? 'on' : ''}" data-c="">Tümü</button>${cats.map(c => `<button class="${cat === c.k ? 'on' : ''}" data-c="${c.k}">${c.n}</button>`).join('')}</div>
-      <div class="lib-filters">${isPool ? `<select id="libSt" class="m-input"><option value="">Tüm durumlar</option>${Object.entries(ST_LBL).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ''}
+      <div class="lib-filters">${isPool ? `<select id="libSt" class="m-input"><option value="">Tüm durumlar</option>${Object.entries(ST_LBL).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}<option value="mine" ${st === 'mine' ? 'selected' : ''}>Benim eklediklerim</option><option value="edited" ${st === 'edited' ? 'selected' : ''}>Düzenlediklerim</option></select>` : ''}
         <select id="libSort" class="m-input"><option value="use" ${sort === 'use' ? 'selected' : ''}>Sık kullanılanlar başta</option><option value="name" ${sort === 'name' ? 'selected' : ''}>Ada göre</option>${isPool ? `<option value="level" ${sort === 'level' ? 'selected' : ''}>Seviyeye göre</option>` : ''}</select>
         <span class="lib-count">${total} sonuç</span></div>
       <div class="lib-list">${shown.map(item).join('') || '<p>Sonuç yok.</p>'}${total > shown.length ? `<p>İlk ${shown.length} gösteriliyor, aramayı daralt.</p>` : ''}</div>
       <div class="m-actions">${tab === 'lib' ? '<button class="m-btn" data-a="savecur">Seçili drill\'i kaydet</button>' : ''}<button class="m-btn primary" data-a="close">Kapat</button></div>`, card => {
-      const find = id => (tab === 'lib' ? db.library.find(x => x.id === id) : POOL.items.find(x => x.id === id));
-      const qi = card.querySelector('#libQ'); qi.oninput = () => { q = qi.value; const p = qi.selectionStart; draw().then(() => { const n = $('libQ'); n.focus(); n.setSelectionRange(p, p); }); };
-      card.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; cat = ''; st = ''; open = null; draw(); });
-      card.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
-      const ss = card.querySelector('#libSt'); if (ss) ss.onchange = () => { st = ss.value; draw(); };
+      const scrollEl = card.querySelector('.lib-list'); if (draw.scroll) scrollEl.scrollTop = draw.scroll;
+      scrollEl.addEventListener('scroll', () => { draw.scroll = scrollEl.scrollTop; });
+      const findP = async id => tab === 'lib' ? db.library.find(x => x.id === id) : (await allPool()).find(x => x.id === id);
+      const qi = card.querySelector('#libQ'); qi.oninput = () => { q = qi.value; draw.scroll = 0; const p = qi.selectionStart; draw().then(() => { const n = $('libQ'); n.focus(); n.setSelectionRange(p, p); }); };
+      card.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; cat = ''; st = ''; draw.scroll = 0; draw(); });
+      card.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cat = b.dataset.c; draw.scroll = 0; draw(); });
+      const ss = card.querySelector('#libSt'); if (ss) ss.onchange = () => { st = ss.value; draw.scroll = 0; draw(); };
       card.querySelector('#libSort').onchange = e => { sort = e.target.value; draw(); };
-      card.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('button,a')) return; open = open === el.dataset.open ? null : el.dataset.open; draw(); });
-      card.querySelectorAll('[data-st]').forEach(b => b.onclick = e => { e.stopPropagation(); pst(open).st = b.dataset.st; save(); draw(); });
-      card.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-        const src = find(b.dataset.add); const nd = tab === 'lib' ? (() => { const c = clone(src); c.id = uid('d'); c.matchup = null; return c; })() : poolToDrill(src);
-        const ps = pst(b.dataset.add); ps.uses++; ps.last = Date.now(); addToDay(nd); draw();
-      });
-      card.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => { const it = find(b.dataset.fav); const d = poolToDrill(it); d.id = uid('lib'); db.library.unshift(d); save(); toast('⭐ Kütüphanene eklendi'); });
-      card.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-        const d = db.library.find(x => x.id === b.dataset.del);
-        if (await confirmBox('Kütüphaneden silinsin mi?', `"${d.title}" kütüphaneden silinecek. Antrenman günlerindeki kopyalar kalır.`)) { db.library = db.library.filter(x => x !== d); save(); }
-        draw();
+      const open = id => openPreview({ src: tab === 'lib' ? 'lib' : 'pool', id, list: ids, onClose: draw });
+      card.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('button,a')) return; open(el.dataset.open); });
+      card.querySelectorAll('[data-open-btn]').forEach(b => b.onclick = () => open(b.dataset.openBtn));
+      const nb = card.querySelector('[data-new]'); if (nb) nb.onclick = () => openPreview({ src: 'pool', isNew: true, kind: tab === 'set' ? 'set' : 'drill', list: [], onClose: draw });
+      card.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
+        const src = await findP(b.dataset.add);
+        const nd = tab === 'lib' ? (() => { const c = clone(src); c.id = uid('d'); c.matchup = null; return c; })() : poolToDrill(src);
+        const ps = pst(b.dataset.add); ps.uses++; ps.last = Date.now(); addDrillToDay(nd, targetSec); draw();
       });
       const sc = card.querySelector('[data-a="savecur"]'); if (sc) sc.onclick = () => { saveToLib(drill()); draw(); };
       card.querySelector('[data-a="close"]').onclick = () => closeModal();
-      // küçük diyagramlar görünür oldukça çizilir
-      const io = new IntersectionObserver(ents => ents.forEach(en => {
+      const io = new IntersectionObserver(ents => ents.forEach(async en => {
         if (!en.isIntersecting) return; const img = en.target; io.unobserve(img);
-        const it = find(img.dataset.thumb); const f = it?.frames?.[it.frames.length > 1 ? 1 : 0]; if (!f) { img.remove(); return; }
+        const it = await findP(img.dataset.thumb); const f = it?.frames?.[it.frames.length > 1 ? 1 : 0]; if (!f) { img.remove(); return; }
         if (!thumbCache.has(img.dataset.thumb)) thumbCache.set(img.dataset.thumb, thumbURL(f));
         img.src = thumbCache.get(img.dataset.thumb);
-      }), { root: card.querySelector('.lib-list') });
+      }), { root: scrollEl });
       card.querySelectorAll('[data-thumb]').forEach(i => io.observe(i));
     });
   };
   draw();
+}
+
+/* ---------- önizleme / düzenleme ---------- */
+let pv = null;
+const PV_FIELDS = ['title', 'aka', 'cat', 'age', 'level', 'players', 'equip', 'duration', 'intensity', 'desc', 'points', 'mistakes', 'variation', 'use'];
+async function openPreview(o) {
+  let item;
+  if (o.isNew) item = { id: null, kind: o.kind, cat: o.kind === 'set' ? 'yarisaha' : 'diger', title: '', aka: '', age: 'U12+', level: 1, players: '', equip: '', duration: o.kind === 'set' ? 5 : 8, intensity: 3, desc: '', points: '', mistakes: '', variation: '', use: '', sources: [], frames: [emptyFrame('half')], _mine: true };
+  else if (o.src === 'lib') item = db.library.find(x => x.id === o.id);
+  else item = (await allPool()).find(x => x.id === o.id);
+  if (!item) return;
+  if (!pv) {
+    stopAnim(); if (v3on) exit3D(); if (videoOn) toggleVideo();
+    $('pvBoard').appendChild($('leftPane')); $('pv').hidden = false;
+    pv = { savedAF: aF };
+  }
+  Object.assign(pv, o, { item: clone(item), edit: !!o.isNew, isNew: !!o.isNew, confirm: null });
+  pv.drill = { ...newDrill(), ...clone(item), id: 'pv_' + (item.id || 'new'), matchup: null };
+  if (!pv.drill.frames?.length) pv.drill.frames = [emptyFrame('half')];
+  aF = 0; document.body.classList.toggle('pv-ro', !pv.edit);
+  loadDrillToBoard(); renderPv();
+}
+function closePreview() {
+  if (!pv) return;
+  const cb = pv.onClose, back = pv.savedAF;
+  if (v3on) exit3D(); stopAnim();
+  $('workspaceSplit').insertBefore($('leftPane'), $('rightPane'));
+  pv = null; aF = back; $('pv').hidden = true; document.body.classList.remove('pv-ro');
+  loadDrillToBoard(); if (cb) cb();
+}
+function pvStep(dir) {
+  if (!pv || !pv.list?.length || pv.edit) return;
+  const i = pv.list.indexOf(pv.id) + dir; if (i < 0 || i >= pv.list.length) return;
+  openPreview({ src: pv.src, id: pv.list[i], list: pv.list, onClose: pv.onClose });
+}
+function renderPv() {
+  const it = pv.item, isPool = pv.src === 'pool', c = catOf(it.cat);
+  const i = pv.list?.indexOf(pv.id) ?? -1;
+  $('pvPos').textContent = i >= 0 ? `${i + 1} / ${pv.list.length}` : '';
+  $('pvPrev').disabled = pv.edit || i <= 0; $('pvNext').disabled = pv.edit || i < 0 || i >= pv.list.length - 1;
+  const secOpts = sections().map((s, k) => `<option value="${k}" ${k === (libCtx?.targetSec ?? aS) ? 'selected' : ''}>${k + 1}. ${esc(s.title)}</option>`).join('');
+  const el = $('pvInfo');
+  if (!pv.edit) {
+    const pts = (it.points || '').split('\n').filter(Boolean); const ps = isPool && it.id ? pst(it.id) : null;
+    el.innerHTML = `<h2>${esc(it.title || '(adsız)')}${it._mine ? '<span class="mine-tag">Benim</span>' : ''}${it._edited ? '<span class="edit-tag">Düzenlendi</span>' : ''}</h2>${it.aka ? `<div class="aka">${esc(it.aka)}</div>` : ''}
+      <div class="pv-meta">${[c.n, it.age, it.level ? 'Seviye ' + it.level : '', it.players, +it.duration ? +it.duration + ' dk' : '', it.intensity ? 'Yoğunluk ' + it.intensity + '/5' : '', it.equip].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      ${it.desc ? `<p>${esc(it.desc)}</p>` : ''}
+      ${pts.length ? `<div class="m-label">${it.kind === 'set' ? 'Okuma opsiyonları' : 'Öğretim noktaları'}</div><ul class="warn-list">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${it.use ? `<p><b>Kullanım:</b> ${esc(it.use)}</p>` : ''}${it.mistakes ? `<p><b>Sık hata:</b> ${esc(it.mistakes)}</p>` : ''}${it.variation ? `<p><b>Varyasyon:</b> ${esc(it.variation)}</p>` : ''}
+      ${it.sources?.length ? `<p class="src">Kaynaklar (konu sayfaları): ${it.sources.map(s => `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`).join(' · ')}</p>` : ''}
+      ${ps ? `<div class="m-label">Durum: ${ST_LBL[ps.st]}${ps.uses ? ' · ' + ps.uses + '× kullanıldı' : ''}</div><div class="row-gap"><button class="m-btn" data-pst="ok">✓ Onayla</button><button class="m-btn" data-pst="fix">⚠ Düzeltilecek</button><button class="m-btn" data-pst="new">↺ Kontrol edilmedi</button></div>` : ''}
+      <div class="pv-actions">
+        <div class="pv-add"><select id="pvSec" aria-label="Bölüm">${secOpts}</select><button class="m-btn green" data-pva="add">+ Antrenmana ekle</button></div>
+        ${isPool ? '<button class="m-btn" data-pva="fav">⭐ Kütüphaneme</button>' : ''}
+        <button class="m-btn primary" data-pva="edit">✎ Düzenle</button>
+        ${isPool && it._edited ? `<button class="m-btn" data-pva="orig">${pv.confirm === 'orig' ? 'Emin misin? Tekrar dokun' : '↺ Orijinale dön'}</button>` : ''}
+        ${(it._mine && it.id) || pv.src === 'lib' ? `<button class="m-btn danger" data-pva="del">${pv.confirm === 'del' ? 'Emin misin? Tekrar dokun' : '🗑 Sil'}</button>` : ''}
+      </div>`;
+  } else {
+    const catList = CATS.filter(x => it.kind === 'set' ? SET_CATS.includes(x.k) : !SET_CATS.includes(x.k) || pv.src === 'lib');
+    const f = (k, l, t = 'text') => `<label>${l}<input ${t === 'number' ? 'type="number" min="0"' : ''} data-pf="${k}" value="${esc(it[k] ?? '')}"></label>`;
+    const ta = (k, l) => `<label>${l}<textarea data-pf="${k}">${esc(it[k] ?? '')}</textarea></label>`;
+    el.innerHTML = `<h2>${pv.isNew ? 'Yeni ' + (it.kind === 'set' ? 'set' : 'drill') : 'Düzenle'}</h2>
+      <p class="roster-hint">Diyagramı soldaki araçlarla çiz. Yeni adım için "+ Sonraki Adım". Kaydedince ${isPool && !it._mine ? 'havuzdaki orijinal korunur, senin versiyonun kullanılır' : 'değişiklik saklanır'}.</p>
+      ${f('title', 'Başlık')}${f('aka', 'Bilinen adı (İngilizce vb.)')}
+      <div class="pv-grid"><label>Kategori<select data-pf="cat">${catList.map(x => `<option value="${x.k}" ${x.k === it.cat ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label>
+      ${f('age', 'Yaş (ör. U12+)')}${f('level', 'Seviye (1-3)', 'number')}${f('duration', 'Süre (dk)', 'number')}${f('intensity', 'Yoğunluk (1-5)', 'number')}${f('players', 'Oyuncu')}</div>
+      ${f('equip', 'Malzeme')}${ta('desc', 'Açıklama / organizasyon')}${ta('points', it.kind === 'set' ? 'Okuma opsiyonları (her satır bir madde)' : 'Öğretim noktaları (her satır bir madde)')}
+      ${ta('mistakes', 'Sık hata')}${ta('variation', 'Varyasyon')}${it.kind === 'set' ? ta('use', 'Kullanım') : ''}
+      <div class="pv-actions"><button class="m-btn green" data-pva="save">💾 Kaydet</button><button class="m-btn" data-pva="cancel">Vazgeç</button></div>`;
+  }
+  el.querySelectorAll('[data-pst]').forEach(b => b.onclick = () => { pst(it.id).st = b.dataset.pst; save(); renderPv(); });
+  el.querySelectorAll('[data-pva]').forEach(b => b.onclick = () => pvAction(b.dataset.pva));
+}
+function pvAction(a) {
+  const it = pv.item, isPool = pv.src === 'pool';
+  if (a !== pv.confirm) pv.confirm = null;
+  if (a === 'add') {
+    const sec = +$('pvSec').value;
+    const nd = isPool ? poolToDrill(it) : (() => { const c = clone(it); c.id = uid('d'); c.matchup = null; return c; })();
+    if (it.id) { const ps = pst(it.id); ps.uses++; ps.last = Date.now(); }
+    const keep = pv.onClose; pv.onClose = null; closePreview(); closeModal(); addDrillToDay(nd, sec); return;
+  }
+  if (a === 'fav') { const d = poolToDrill(it); d.id = uid('lib'); db.library.unshift(d); save(); toast('⭐ Kütüphanene eklendi'); return; }
+  if (a === 'edit') { pv.edit = true; document.body.classList.remove('pv-ro'); loadDrillToBoard(); renderPv(); return; }
+  if (a === 'cancel') { if (pv.isNew) { closePreview(); return; } pv.edit = false; pv.drill.frames = clone(it.frames || [emptyFrame()]); aF = 0; document.body.classList.add('pv-ro'); loadDrillToBoard(); renderPv(); return; }
+  if (a === 'orig' || a === 'del') {
+    if (pv.confirm !== a) { pv.confirm = a; renderPv(); return; }
+    if (a === 'orig') { delete db.poolEdits[it.id]; save(); toast('Orijinal haline döndü'); openPreview({ src: pv.src, id: it.id, list: pv.list, onClose: pv.onClose }); return; }
+    if (pv.src === 'lib') db.library = db.library.filter(x => x.id !== it.id); else db.customPool = db.customPool.filter(x => x.id !== it.id);
+    save(); toast('Silindi'); pv.list = (pv.list || []).filter(x => x !== it.id); closePreview(); return;
+  }
+  if (a === 'save') {
+    const v = {}; $('pvInfo').querySelectorAll('[data-pf]').forEach(x => { v[x.dataset.pf] = ['level', 'duration', 'intensity'].includes(x.dataset.pf) ? (parseInt(x.value) || 0) : x.value; });
+    if (!v.title?.trim()) { toast('Başlık gerekli'); return; }
+    v.frames = clone(pv.drill.frames);
+    let id = it.id;
+    if (pv.src === 'lib') { const d = db.library.find(x => x.id === id); Object.assign(d, v); }
+    else if (it._mine) {
+      if (!id) { id = uid('my'); db.customPool.unshift({ id, kind: it.kind, sources: [], ...v }); }
+      else Object.assign(db.customPool.find(x => x.id === id), v);
+    } else { db.poolEdits[id] = v; pst(id).st = 'ok'; }
+    save(); toast('💾 Kaydedildi');
+    openPreview({ src: pv.src, id, list: pv.list?.length ? pv.list : [id], onClose: pv.onClose });
+  }
 }
 function saveToLib(d) {
   const ex = db.library.find(x => x.title.trim().toLocaleLowerCase('tr') === d.title.trim().toLocaleLowerCase('tr'));
@@ -1058,7 +1169,7 @@ async function shareImg() {
   alertBox('Paylaşım desteklenmiyor', 'Görselin üzerine basılı tutarak kaydedebilirsin.');
 }
 function backup() {
-  const json = JSON.stringify({ app: 'personalist-playbook', v: 18, at: new Date().toISOString(), lastActiveId: curId, uiSettings: ui, sessions: db.sessions, library: db.library, poolState: db.pool });
+  const json = JSON.stringify({ app: 'personalist-playbook', v: 18, at: new Date().toISOString(), lastActiveId: curId, uiSettings: ui, sessions: db.sessions, library: db.library, poolState: db.pool, poolEdits: db.poolEdits, customPool: db.customPool });
   const d = new Date(); const name = `Playbook_yedek_${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}.json`;
   try { download(URL.createObjectURL(new Blob([json], { type: 'application/json' })), name); } catch (e) { }
   openModal(`<h3>💾 Yedek</h3><p>Yedek dosyası indirildi (${esc(name)}). İndirme engellendiyse aşağıdaki metni kopyalayıp bir yere sakla.</p><textarea class="m-code" readonly>${esc(json)}</textarea>
@@ -1076,9 +1187,9 @@ async function restoreFrom(text) {
   const r = await dialog('Yedek geri yüklensin mi?', `${p.sessions.length} antrenman günü ve ${(p.library || []).length} kütüphane drill'i bulundu.`, [{ t: 'Vazgeç', v: 0 }, { t: 'Birleştir', v: 1, cls: 'primary' }, { t: 'Hepsini değiştir', v: 2, cls: 'danger' }]);
   if (!r) return;
   const ss = p.sessions.map(migrateSession);
-  if (r === 2) { db.sessions = ss; db.library = p.library || []; db.pool = p.poolState || {}; }
+  if (r === 2) { db.sessions = ss; db.library = p.library || []; db.pool = p.poolState || {}; db.poolEdits = p.poolEdits || {}; db.customPool = p.customPool || []; }
   else {
-    db.pool = Object.assign({}, p.poolState || {}, db.pool); for (const s of ss) if (!db.sessions.find(x => x.id === s.id)) db.sessions.push(s); for (const d of (p.library || [])) if (!db.library.find(x => x.id === d.id)) db.library.push(d); }
+    db.pool = Object.assign({}, p.poolState || {}, db.pool); db.poolEdits = Object.assign({}, p.poolEdits || {}, db.poolEdits); for (const c of (p.customPool || [])) if (!db.customPool.find(x => x.id === c.id)) db.customPool.push(c); for (const s of ss) if (!db.sessions.find(x => x.id === s.id)) db.sessions.push(s); for (const d of (p.library || [])) if (!db.library.find(x => x.id === d.id)) db.library.push(d); }
   db.library = db.library.map(d => newDrill(d));
   curId = db.sessions[0].id; save(true); loadSessionToUI(); toast('✅ Yedek yüklendi');
 }
@@ -1089,12 +1200,14 @@ function openMenu() {
     <button class="m-btn" data-a="code">⧉ Bu günü kod olarak kopyala / kod yapıştır</button>
     <button class="m-btn" data-a="report">📊 Rapor ve verim geçmişi</button>
     <button class="m-btn" data-a="install">📲 Telefona / tablete uygulama olarak kur</button>
+    <div class="m-label">Tema</div><div class="seg">${[['light', '☀ Açık'], ['dark', '◐ Koyu'], ['auto', '⚙ Cihaza göre']].map(([k, t]) => `<button class="${(ui.theme || 'light') === k ? 'on' : ''}" data-theme-set="${k}">${t}</button>`).join('')}</div>
     </div><p style="font-size:12px">Personalist Playbook v18 · Kayıtlar bu cihazda tutulur. Cihaz değiştirmeden önce yedek al.</p>
     <div class="m-actions"><button class="m-btn primary" data-a="close">Kapat</button></div>`, c => {
     c.querySelector('[data-a="backup"]').onclick = backup;
     c.querySelector('[data-a="restore"]').onclick = () => { closeModal(); $('restoreInput').click(); };
     c.querySelector('[data-a="report"]').onclick = openReport;
     c.querySelector('[data-a="close"]').onclick = () => closeModal();
+    c.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { ui.theme = b.dataset.themeSet; applyTheme(); save(); c.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('on', x === b)); });
     c.querySelector('[data-a="install"]').onclick = () => {
       if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; closeModal(); return; }
       alertBox('Uygulama olarak kur', 'Chrome menüsünden (⋮) "Ana ekrana ekle" veya "Uygulamayı yükle" seç. iPhone\'da Safari\'de Paylaş → "Ana Ekrana Ekle".');
@@ -1275,6 +1388,11 @@ document.addEventListener('click', async e => {
       sec.drills.splice(d, 1); if (!sec.drills.length) sec.drills.push(newDrill()); aD = Math.max(0, d - 1); aF = 0; renderSections(); loadDrillToBoard(); save(); break;
     }
     case 'drill-to-lib': saveToLib(sections()[s].drills[d]); break;
+    case 'drill-to-pool': { const dr = sections()[s].drills[d]; const isSet = SET_CATS.includes(dr.cat); db.customPool.unshift({ id: uid('my'), kind: isSet ? 'set' : 'drill', cat: dr.cat, title: dr.title, aka: '', age: '', level: 1, players: dr.players, equip: dr.equip, duration: dr.duration, intensity: dr.intensity, desc: dr.desc, points: dr.points, mistakes: '', variation: '', use: '', sources: [], frames: clone(dr.frames) }); save(); toast(`⇪ "${dr.title}" havuza eklendi (Benim)`); break; }
+    case 'tool-more': $('toolMore').hidden = !$('toolMore').hidden; break;
+    case 'pv-close': closePreview(); break;
+    case 'pv-prev': pvStep(-1); break;
+    case 'pv-next': pvStep(1); break;
     case 'intensity': sections()[s].drills[d].intensity = +v; renderSections(); save(); break;
     case 'add-section': sections().push({ id: uid('s'), title: 'YENİ BÖLÜM', open: true, drills: [newDrill({ frames: [emptyFrame(frame().courtType)] })] }); aS = sections().length - 1; aD = 0; aF = 0; renderSections(); loadDrillToBoard(); save(); break;
     case 'sec-toggle': sections()[s].open = !sections()[s].open; renderSections(); save(); break;

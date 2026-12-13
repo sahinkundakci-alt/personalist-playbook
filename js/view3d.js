@@ -196,7 +196,7 @@ export function createView3D(pane, api) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   pane.prepend(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0e1626); scene.fog = new THREE.Fog(0x0e1626, 40, 90);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1b1b); scene.fog = new THREE.Fog(0x1b1b1b, 40, 90);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6b4a2b, 1.25));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(6, 20, 8); scene.add(sun);
@@ -215,12 +215,12 @@ export function createView3D(pane, api) {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), new THREE.MeshStandardMaterial({ color: 0x5b3b24, roughness: 0.9 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -0.01; env.add(floor);
     // tribünler
-    const seat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }), seat2 = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7 });
+    const seat = new THREE.MeshStandardMaterial({ color: 0x3d3d3d, roughness: 0.8 }), seat2 = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7 });
     for (const side of [-1, 1]) for (let r = 0; r < 6; r++) {
       const b = new THREE.Mesh(GEO.box, r % 3 === 1 ? seat2 : seat); b.scale.set(1.1, 0.45 * (r + 1), L + 4);
       b.position.set(side * (7.5 + ap + 2 + r * 1.1), 0.225 * (r + 1), 0); env.add(b);
     }
-    const wallM = new THREE.MeshStandardMaterial({ color: 0x1b2a48, roughness: 0.9 }), bandM = new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.8 });
+    const wallM = new THREE.MeshStandardMaterial({ color: 0x2c2c2c, roughness: 0.9 }), bandM = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.8 });
     const RW = 40, RD = L + 26, RH = 14;
     for (const [w, x, z, ry] of [[RW, 0, -RD / 2, 0], [RW, 0, RD / 2, Math.PI], [RD, -RW / 2, 0, Math.PI / 2], [RD, RW / 2, 0, -Math.PI / 2]]) {
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, RH), wallM); wall.position.set(x, RH / 2, z); wall.rotation.y = ry; env.add(wall);
@@ -491,6 +491,8 @@ export function createView3D(pane, api) {
     },
     hide() { on = false; cancelAnimationFrame(req); playing = false; api.playing(false); },
     refresh(force) {
+      if (playing) { playing = false; api.playing(false); }
+      simT = 0; prevPos.clear();
       const f = api.frames()[api.active()];
       if (f.courtType !== courtType) buildEnv(f.courtType);
       syncMen(force); buildSegs(); paintCourt(f); lastSeg = -1;
