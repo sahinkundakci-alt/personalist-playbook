@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1e293b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Personalist Playbook</title>
+<meta name="claude:search" content="A basketball coach's practice planner and drill notebook. Coaches build training days with timed drills, draw plays on a to-scale court, animate them and watch them in 3D from above or through a player's eyes. It tracks attendance, builds 2v2 to 5v5 groups, runs a live practice timer and gives an efficiency report. Like a coach's clipboard, playbook or tactic board app.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div id="liveDock" class="live-dock" hidden><button data-act="live-open">● CANLI <span id="liveDockTime">00:00</span></button></div>
+
+<!-- Dijital saat -->
+<div class="digital-clock-hud" id="digitalClockHud">
+  <div class="hud-top-bar" id="hudDragBar"><span class="hud-drill-name" id="hudDrillName">ANTRENMAN SAYACI</span><button class="hud-close" data-act="hud-close">✕</button></div>
+  <div class="hud-time-digits" id="hudDigits">05:00</div>
+  <div class="hud-progress-track"><div class="hud-progress-fill" id="hudProgressFill"></div></div>
+  <div class="hud-controls">
+    <button class="hud-btn play" id="hudToggleBtn" data-act="timer-toggle">▶ Başlat</button>
+    <button class="hud-btn" data-act="timer-add">+1 Dk</button>
+    <button class="hud-btn" data-act="timer-reset">↺ Sıfırla</button>
+  </div>
+</div>
+
+<!-- Üst bar -->
+<div class="control-bar">
+  <div class="bar-group">
+    <select id="sessionSelect" class="ctrl-select" aria-label="Antrenman günü"></select>
+    <button class="ctrl-btn success" data-act="save">Kaydet</button>
+    <button class="ctrl-btn primary" data-act="new-day">+ Gün</button>
+    <button class="ctrl-btn" data-act="dup-day">⧉ Kopyala</button>
+    <button class="ctrl-btn danger" data-act="del-day">Sil</button>
+  </div>
+  <div class="bar-group">
+    <button class="ctrl-btn live" data-act="live-start-sel">● Canlı Mod</button>
+    <button class="ctrl-btn ai-magic" data-act="library">📚 Kütüphane</button>
+    <div class="timer-pill">
+      <span class="timer-display" id="timerDisplay" data-act="hud-open">05:00</span>
+      <button class="timer-btn" id="timerToggleBtn" data-act="timer-toggle">▶</button>
+      <button class="timer-btn" data-act="timer-reset">↺</button>
+    </div>
+  </div>
+  <div class="bar-group">
+    <div class="scale-pill"><button class="scale-btn" data-act="zoom" data-v="-0.05">-</button><span id="zoomLabel">Sayfa %92</span><button class="scale-btn" data-act="zoom" data-v="0.05">+</button></div>
+    <div class="scale-pill"><button class="scale-btn" data-act="font" data-v="-0.05">A-</button><span id="fontLabel">Yazı %88</span><button class="scale-btn" data-act="font" data-v="0.05">A+</button></div>
+    <button class="ctrl-btn blue" data-act="export" data-v="jpeg">JPEG</button>
+    <button class="ctrl-btn primary" data-act="export" data-v="pdf">PDF</button>
+    <button class="ctrl-btn" data-act="menu">☰</button>
+  </div>
+</div>
+
+<div class="zoom-wrapper">
+<div class="app-container" id="printableArea">
+  <div class="header-top-row">
+    <div class="brand-titles">
+      <input type="text" class="editable-brand" data-bind="brand" aria-label="Kulüp">
+      <input type="text" class="editable-main-title" data-bind="mainTitle" aria-label="Başlık">
+      <input type="text" class="editable-sub-team" data-bind="metaTeam" aria-label="Takım">
+    </div>
+    <div class="meta-badges">
+      <div class="badge-box"><input class="label-in" data-bind="lblDate"><input class="val-in" data-bind="metaDate" data-refresh="archive"></div>
+      <div class="badge-box"><input class="label-in" data-bind="lblNo"><input class="val-in" data-bind="metaNo" data-refresh="archive" style="width:34px"></div>
+      <div class="badge-box"><span class="label-fixed">BAŞLANGIÇ:</span><input class="val-in" type="time" data-bind="startTime" data-refresh="sections" style="width:78px"></div>
+      <div class="badge-box"><input class="label-in" data-bind="lblTime" style="width:40px"><input class="val-in" id="totalTimeDisplay" readonly style="width:96px"></div>
+    </div>
+  </div>
+
+  <div class="quick-info-bar">
+    <div class="info-pill"><input class="pill-label" data-bind="lblTarget"><input class="pill-val" data-bind="metaTarget"></div>
+    <div class="info-pill"><input class="pill-label" data-bind="lblEquip"><input class="pill-val" data-bind="metaEquip"></div>
+  </div>
+
+  <div class="workspace-split" id="workspaceSplit">
+    <!-- SOL -->
+    <div class="left-court-pane" id="leftPane">
+      <div class="board-panel">
+        <div class="board-header">
+          <div class="active-drill-info"><small id="activeSectionLabel">1. BÖLÜM</small><span id="activeDrillLabel">Drill 1.1</span></div>
+          <div class="board-header-right">
+            <button class="coach-board-btn" id="coachBoardBtn" data-act="fullscreen">⛶ Tam Ekran</button>
+            <button class="hdr-btn d3" id="btn3d" data-act="view3d">🧍 3D</button>
+            <button class="video-mode-btn" id="videoModeBtn" data-act="video">🎥 Video</button>
+            <div class="court-toggle" id="courtToggleContainer">
+              <button id="btnFullCourt" data-act="court" data-v="full">Tam</button>
+              <button id="btnHalfCourt" data-act="court" data-v="half">Yarı</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="video-tool-bar" id="videoToolBar">
+          <span class="vt-label">VİDEO ÇİZİM:</span>
+          <button class="v-tool-btn active" data-act="vtool" data-v="cut">➔ Koşu</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="dribble">〰 Dripling</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="pass">--- Pas</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="screen">⊥ Perde</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="shoot">◎ Şut</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="spotlight">⭕ Seçim</button>
+          <button class="v-tool-btn" data-act="vtool" data-v="hand">✋ Video kontrol</button>
+          <span class="v-color-btn active" style="background:#dc2626" data-act="vcolor" data-v="#dc2626"></span>
+          <span class="v-color-btn" style="background:#0284c7" data-act="vcolor" data-v="#0284c7"></span>
+          <span class="v-color-btn" style="background:#facc15" data-act="vcolor" data-v="#facc15"></span>
+          <label class="vt-range">Çap <input type="range" id="spotlightRadiusRange" min="20" max="90" value="45"></label>
+          <button class="v-tool-btn" data-act="video-launcher" style="background:#0284c7;margin-left:auto">📁 Video</button>
+          <button class="v-tool-btn" data-act="undo">↩ Geri</button>
+          <button class="v-tool-btn danger" data-act="clear">✕ Temizle</button>
+        </div>
+
+        <div class="toolbar" id="playbookToolbar">
+          <div class="tool-row">
+            <div class="tool-group" id="toolGroup">
+              <button class="tool-btn" data-tool="move">✢ Taşı</button>
+              <button class="tool-btn active" data-tool="cut">➔ Koşu</button>
+              <button class="tool-btn" data-tool="dribble">〰 Dripling</button>
+              <button class="tool-btn" data-tool="pass">--- Pas</button>
+              <button class="tool-btn" data-tool="screen">⊥ Perde</button>
+              <button class="tool-btn pnr-special" data-tool="pnr">⚡ P&amp;R</button>
+              <button class="tool-btn" data-tool="shoot">◎ Şut</button>
+              <button class="tool-btn" data-tool="erase">⌫ Sil</button>
+            </div>
+            <div class="tool-group">
+              <button class="tool-btn" data-act="undo">↩ Geri</button>
+              <button class="tool-btn" data-act="clear">✕ Temizle</button>
+            </div>
+          </div>
+          <div class="tool-row">
+            <div class="tool-group">
+              <button class="tool-btn" data-tool="addOff">+ Hücum</button>
+              <button class="tool-btn" data-tool="addDef">+ Savunma</button>
+              <button class="tool-btn" data-tool="addBall">● Top</button>
+              <button class="tool-btn" data-act="place5">⚡ 5v0</button>
+              <button class="tool-btn" data-act="place55">⚡ 5v5</button>
+            </div>
+            <div class="tool-group">
+              <button class="tool-btn mode-switch" id="displayModeBtn" data-act="display-mode">Görünüm: 1-5</button>
+              <label class="color-picker-wrap">H <input type="color" id="offColorPicker"></label>
+              <label class="color-picker-wrap">S <input type="color" id="defColorPicker"></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper" id="canvasWrapperBox">
+          <canvas id="courtCanvas" width="600" height="440"></canvas>
+          <div class="gesture-hint" id="gestureHint">İki parmakla yukarı kaydır → 3D</div>
+
+          <div class="view3d-pane" id="view3dPane" hidden>
+            <div class="v3-top">
+              <button class="v3-btn" data-act="v3-cam" data-v="top">Üst</button>
+              <button class="v3-btn" data-act="v3-cam" data-v="tilt">Eğik</button>
+              <button class="v3-btn" data-act="v3-cam" data-v="tv">Yayın</button>
+              <button class="v3-btn" data-act="v3-cam" data-v="pov">👁 Oyuncu</button>
+              <span class="v3-info" id="v3Info">Bir oyuncuya dokun: onun gözünden bak</span>
+              <button class="v3-btn exit" data-act="view2d">✕ 2D</button>
+            </div>
+            <div class="v3-bottom">
+              <button class="v3-btn play" id="v3Play" data-act="v3-play">▶ Oynat</button>
+              <span class="v3-step" id="v3Step">Adım 1/1</span>
+              <select id="v3Speed" class="v3-sel" aria-label="Hız"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+            </div>
+            <div class="v3-loading" id="v3Loading">3D salon hazırlanıyor…</div>
+          </div>
+
+          <div class="video-container-pane" id="videoContainerPane">
+            <div class="video-load-launcher" id="videoLoadLauncher">
+              <div class="vl-title">VİDEO &amp; YOUTUBE ANALİZ</div>
+              <div class="vl-row">
+                <label class="launch-btn primary">📁 Cihazdan Video Seç<input type="file" accept="video/*" id="videoFileInput" hidden></label>
+                <button class="launch-btn" data-act="video-demo">🏀 Boş Sahada Çiz</button>
+              </div>
+              <div class="youtube-input-row">
+                <input type="text" class="yt-input" id="ytUrlInput" placeholder="YouTube linki (https://youtu.be/...)">
+                <button class="launch-btn primary" data-act="video-yt">▶ İzle</button>
+              </div>
+            </div>
+            <video id="mainVideo" playsinline webkit-playsinline controls></video>
+            <div id="youtubePlayerWrap"></div>
+            <canvas id="videoOverlayCanvas" width="600" height="440"></canvas>
+          </div>
+
+          <div class="corner-resizer" id="cornerResizer" title="Sahayı boyutlandır">↘</div>
+        </div>
+      </div>
+
+      <div class="diagrams-tray">
+        <div class="tray-header">
+          <span class="tray-title" id="trayTitleLabel">DİYAGRAM ADIMLARI</span>
+          <div class="tray-actions">
+            <button class="anim-btn" id="playAnimBtn" data-act="play">▶ Oynat</button>
+            <select id="animSpeed" class="mini-sel" aria-label="Animasyon hızı"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+            <button class="add-frame-btn" data-act="step-next">+ Sonraki Adım</button>
+            <button class="add-frame-btn secondary" data-act="step-blank">+ Boş</button>
+          </div>
+        </div>
+        <div class="thumbs-list" id="thumbsList"></div>
+      </div>
+    </div>
+
+    <!-- SAĞ -->
+    <div class="right-drills-pane" id="rightPane">
+      <div class="sections-top-bar">
+        <input type="text" class="editable-sec-header" data-bind="lblSecHeader">
+        <div class="sec-action-btns">
+          <button class="mini-action-btn" data-act="add-section">+ Bölüm</button>
+        </div>
+      </div>
+      <div id="sectionsList"></div>
+
+      <div class="roster-box">
+        <div class="roster-header">
+          <input type="text" data-bind="lblRoster">
+          <div class="roster-header-btns">
+            <span class="att-count" id="attCount"></span>
+            <button class="mini-action-btn" data-act="toggle-levels" id="levelBtn">Seviye</button>
+            <button class="mini-action-btn" data-act="add-player">+ Kişi</button>
+            <button class="mini-action-btn" data-act="toggle-roster">▼</button>
+          </div>
+        </div>
+        <div class="roster-body" id="rosterBody">
+          <div class="roster-hint">Duruma dokun: ✓ geldi · – yok · ✚ sakat</div>
+          <div class="players-grid" id="playersGrid"></div>
+          <div class="matchups-section">
+            <div class="match-head"><input type="text" class="matchups-title-in" data-bind="lblMatchups"><button class="mini-action-btn accent" data-act="matchup-open">👥 Eşleşme Yap</button></div>
+            <div id="matchupSummary" class="match-summary"></div>
+            <textarea class="matchups-textarea" data-bind="matchupsText" placeholder="Serbest not (isteğe bağlı)"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="roster-box notes-box">
+        <div class="roster-header"><span class="box-title">ANTRENMAN SONU</span><button class="mini-action-btn accent" data-act="report">📊 Rapor</button></div>
+        <div class="roster-body">
+          <label class="note-lbl">Ne iyi gitti?<textarea class="matchups-textarea" data-bind="notes.good"></textarea></label>
+          <label class="note-lbl">Ne tekrar edilmeli?<textarea class="matchups-textarea" data-bind="notes.repeat"></textarea></label>
+          <div class="note-lbl">Takımın yorgunluğu <span class="dots" id="fatigueDots"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Canlı mod -->
+<div class="live" id="live" hidden>
+  <div class="live-top">
+    <button class="lv-small" data-act="live-hide">⤓ Küçült</button>
+    <span class="live-tag" id="lvPhaseTag">ANLATIM</span>
+    <button class="lv-small danger" data-act="live-end">Bitir ve Rapor</button>
+  </div>
+  <div class="live-main">
+    <div class="lv-code" id="lvCode">1.1</div>
+    <div class="lv-title" id="lvTitle">Drill</div>
+    <div class="lv-clock" id="lvClock">00:00</div>
+    <div class="lv-sub" id="lvSub"></div>
+    <button class="lv-big" id="lvBig" data-act="live-big">BAŞLA</button>
+    <div class="lv-row">
+      <button class="lv-btn" data-act="live-prev">◀ Önceki</button>
+      <button class="lv-btn" data-act="live-pause" id="lvPause">⏸ Duraklat</button>
+      <button class="lv-btn" data-act="live-ext">+1 dk</button>
+      <button class="lv-btn" data-act="live-next">Sonraki ▶</button>
+    </div>
+    <div class="lv-detail">
+      <canvas id="lvCanvas" width="360" height="300"></canvas>
+      <div class="lv-info">
+        <div class="lv-points" id="lvPoints"></div>
+        <div class="lv-groups" id="lvGroups"></div>
+      </div>
+    </div>
+    <div class="lv-next" id="lvNext"></div>
+  </div>
+</div>
+
+<!-- Genel pencere -->
+<div class="modal" id="modal" hidden><div class="modal-card" id="modalCard"></div></div>
+
+<!-- Dışa aktarma önizleme -->
+<div class="export-overlay" id="exportOverlay">
+  <div class="export-top-bar">
+    <span id="exportStatusText">✅ Antrenman kartı hazır</span>
+    <div class="row-gap">
+      <button class="ctrl-btn success" data-act="share-export">📤 Paylaş</button>
+      <button class="ctrl-btn blue" data-act="pdf-export">📄 PDF</button>
+      <button class="ctrl-btn danger" data-act="close-export">✕ Kapat</button>
+    </div>
+  </div>
+  <div class="export-img-container"><img id="exportPreviewImg" src="data:," alt="Önizleme"></div>
+</div>
+
+<input type="file" id="restoreInput" accept="application/json,.json" hidden>
+<div id="toastMsg">Kaydedildi</div>
+
+<script src="vendor/html2canvas.min.js" defer></script>
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
