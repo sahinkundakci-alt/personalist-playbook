@@ -66,7 +66,7 @@ const seedLibrary = () => [
 ];
 
 let db = { sessions: [], lastActiveId: null, ui: {}, library: [] };
-const UI_DEFAULT = { zoom: 0.92, fontScale: 0.88, thumbWidth: 118, displayMode: 'number', offColor: '#dc2626', defColor: '#1e3a8a', showLevels: false, hintSeen: 0 };
+const UI_DEFAULT = { zoom: 0.92, fontScale: 0.88, thumbWidth: 140, displayMode: 'number', offColor: '#dc2626', defColor: '#1e3a8a', showLevels: false, hintSeen: 0 };
 let ui = { ...UI_DEFAULT };
 let curId = null;
 const S = () => db.sessions.find(s => s.id === curId) || db.sessions[0];
@@ -87,7 +87,7 @@ function migrateFrame(f, sess) {
 function migrateSession(s) {
   const d = defaultSession();
   for (const k of ['startTime', 'lblSecHeader', 'lblRoster', 'lblMatchups', 'matchupsText', 'canvasHeightFull']) if (s[k] == null) s[k] = d[k];
-  s.notes = Object.assign({ good: '', repeat: '', fatigue: 0 }, s.notes || {});
+  s.notes = Object.assign({ good: '', repeat: '', fatigue: 0, day: '' }, s.notes || {});
   s.log = s.log || { events: [] }; s.log.events = s.log.events || [];
   s.players = (s.players || []).map(p => typeof p === 'string' ? P(p) : Object.assign(P(''), p));
   s.sections = (s.sections || []).map(sec => ({ ...sec, id: sec.id || uid('s'), drills: (sec.drills || []).map(dr => { const n = newDrill(dr); n.frames = (n.frames && n.frames.length ? n.frames : [emptyFrame()]).map(f => migrateFrame(f, s)); return n; }) }));
@@ -121,7 +121,7 @@ function save(now) {
 }
 
 /* ---------- seçili drill/adım ---------- */
-let aS = 0, aD = 0, aF = 0;
+let aS = 0, aD = 0, aF = 0, editId = null;
 const sections = () => S().sections;
 function drill() { const secs = sections(); if (!secs[aS]) aS = 0; const sec = secs[aS]; if (!sec.drills.length) sec.drills.push(newDrill()); if (!sec.drills[aD]) aD = 0; return sec.drills[aD]; }
 function frame() { const d = drill(); if (!d.frames.length) d.frames.push(emptyFrame()); if (!d.frames[aF]) aF = 0; return d.frames[aF]; }
@@ -171,7 +171,7 @@ function loadSessionToUI(id) {
   const s = S();
   document.querySelectorAll('[data-bind]').forEach(el => { el.value = getPath(s, el.dataset.bind) ?? ''; });
   document.documentElement.style.setProperty('--left-width', (s.splitRatio || 49) + '%');
-  aS = 0; aD = 0; aF = 0;
+  aS = 0; aD = 0; aF = 0; editId = null;
   renderRoster(); renderSections(); loadDrillToBoard(); populateArchive(); renderFatigue();
 }
 document.addEventListener('input', e => {
@@ -510,7 +510,7 @@ function renderSections() {
     const tot = sec.drills.reduce((a, d) => a + (+d.duration || 0), 0);
     const drills = sec.open ? sec.drills.map((d, dIdx) => {
       const sel = sIdx === aS && dIdx === aD; const c = catOf(d.cat); const r = sc[d.id];
-      const sub = [c.n, d.players, d.desc].filter(Boolean).join(' · ');
+      const sub = [[c.n, d.players].filter(Boolean).join(' · '), d.desc].filter(Boolean).join('\n');
       return `<div class="drill-item ${sel ? 'selected' : ''}" style="--cat:${c.c}" data-act="drill-pick" data-s="${sIdx}" data-d="${dIdx}">
         <div class="drill-top">
           <div class="drill-name-wrap"><span class="drill-code">${sIdx + 1}.${dIdx + 1}</span><input class="drill-title-input" value="${esc(d.title)}" data-df="title" data-s="${sIdx}" data-d="${dIdx}" aria-label="Drill adı"></div>
@@ -519,10 +519,11 @@ function renderSections() {
             ${d.frames.length > 1 ? `<span class="frame-count-badge">${d.frames.length} adım</span>` : ''}
             <button class="drill-btn" data-act="drill-timer" data-s="${sIdx}" data-d="${dIdx}" title="Sayaç">⏱</button>
             <button class="drill-btn live" data-act="live-start" data-s="${sIdx}" data-d="${dIdx}" title="Canlı mod buradan">●</button>
+            <button class="drill-btn edit ${editId === d.id ? 'on' : ''}" data-act="drill-edit" data-s="${sIdx}" data-d="${dIdx}" title="Düzenle">✎</button>
             <span class="time-badge" data-stop="1"><input type="number" min="0" value="${+d.duration || 0}" data-df="duration" data-s="${sIdx}" data-d="${dIdx}" aria-label="Süre">dk</span>
           </div>
         </div>
-        ${sel ? drillDetail(d, sIdx, dIdx) : (sub ? `<div class="drill-sub">${esc(sub)}</div>` : '')}
+        ${editId === d.id ? drillDetail(d, sIdx, dIdx) : (sub ? `<div class="drill-sub">${esc(sub)}</div>` : '')}
       </div>`;
     }).join('') + `<div class="add-row"><div class="add-drill-btn" data-act="add-drill" data-s="${sIdx}">+ Yeni Drill</div><div class="add-drill-btn" data-act="library" data-s="${sIdx}">📚 Kütüphaneden</div></div>` : '';
     return `<div class="section-card"><div class="section-bar">
@@ -907,12 +908,49 @@ function openReport() {
 
 /* ---------- dışa aktarma / yedek ---------- */
 let lastImg = null;
+function frameEmpty(f) { return !f.tokens.length && !f.lines.length && !f.ball; }
+function boardURL(f, w, d) {
+  const h = Math.round(w * aspectOf(f)); const c = document.createElement('canvas'); c.width = w; c.height = h;
+  paintFrame(c.getContext('2d'), mkLayout(w, h, f.courtType, w / 600), f, { drill: d }); return c.toDataURL('image/jpeg', 0.88);
+}
+function buildSheet() {
+  const s = S(), d = drill(), sc = schedule();
+  const pl = s.players; const nm = i => esc(pl[i]?.name || '?');
+  const total = `${sc.work} dk${sc.trans ? ' + ' + sc.trans + ' geçiş' : ''} · ${hhmm(toMin(s.startTime))}–${hhmm(sc.end)}`;
+  const drills = s.sections.map((sec, si) => `<div class="sh-sec"><h3><span>${si + 1}. ${esc(sec.title)}</span><span>${sec.drills.reduce((a, x) => a + (+x.duration || 0), 0)} dk</span></h3>${sec.drills.map((x, di) => {
+    const r = sc.map[x.id]; const f0 = x.frames[0]; const img = f0 && !frameEmpty(f0);
+    const pts = (x.points || '').split('\n').map(t => t.trim()).filter(Boolean);
+    const m = x.matchup?.teams?.length ? x.matchup.teams.map((t, i) => `${teamLabel(i)[0]}: ${t.map(nm).join(', ')}`).join(' · ') : '';
+    return `<div class="sh-dr ${img ? '' : 'noimg'}" style="--cat:${catOf(x.cat).c}">${img ? `<img src="${thumbURL(f0)}" alt="">` : ''}<div>
+      <div class="r1"><b>${si + 1}.${di + 1} ${esc(x.title)}</b><span class="tm">${r ? hhmm(r.start) + '–' + hhmm(r.end) : ''} · ${+x.duration || 0} dk</span></div>
+      ${x.desc ? `<div class="ds">${esc(x.desc)}</div>` : ''}${pts.length ? `<ul>${pts.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      ${m ? `<div class="gr">👥 ${m}</div>` : ''}</div></div>`;
+  }).join('')}</div>`).join('');
+  const roster = pl.map((p, i) => p.name ? `<span class="${p.status}">${i + 1}. ${esc(p.name)}${p.pos ? ' (' + p.pos + ')' : ''}</span>` : '').filter(Boolean).join(' · ');
+  const steps = d.frames.length > 1 ? `<div class="sh-steps">${d.frames.map((f, i) => `<figure><figcaption>Adım ${i + 1}</figcaption><img src="${thumbURL(f)}" alt=""></figure>`).join('')}</div>` : '';
+  const el = document.createElement('div'); el.className = 'sheet';
+  el.innerHTML = `<div class="sh-head"><div><div class="b">${esc(s.brand)}</div><h1>${esc(s.mainTitle)}</h1><div class="t">${esc(s.metaTeam)}</div></div>
+    <div class="sh-meta"><span>${esc(s.lblDate)} ${esc(s.metaDate)}</span><span>${esc(s.lblNo)} ${esc(s.metaNo)}</span><span>${esc(s.lblTime)} ${esc(total)}</span><span>Katılım: ${pl.filter(p => p.status === 'geldi' && p.name).length}/${pl.filter(p => p.name).length}</span></div></div>
+    ${s.metaTarget || s.metaEquip ? `<div class="sh-info"><div><b>${esc(s.lblTarget)}</b> ${esc(s.metaTarget)}</div><div><b>${esc(s.lblEquip)}</b> ${esc(s.metaEquip)}</div></div>` : ''}
+    <div class="sh-body"><div class="sh-left"><div class="sh-cap"><small>${aS + 1}.${aD + 1}</small> ${esc(d.title)}</div><img class="sh-board" src="${boardURL(frame(), 1200, d)}" alt="">${steps}</div>
+    <div class="sh-right">${drills}<div class="sh-roster"><h4>${esc(s.lblRoster)}</h4>${roster}</div>
+    ${s.notes.day ? `<div class="sh-roster"><h4>NOTLAR</h4><div class="sh-notes">${esc(s.notes.day)}</div></div>` : ''}</div></div>`;
+  document.body.appendChild(el);
+  for (const t of ['t1', 't2', 't3']) { if (el.scrollHeight <= 1131) break; el.classList.add(t); }
+  return el;
+}
 async function exportImg(mode) {
-  toast('⏳ Görüntü hazırlanıyor…');
+  toast('⏳ Tek sayfa çıktı hazırlanıyor…');
+  let sheet = null;
   try {
-    if (window.html2canvas) { const c = await window.html2canvas($('printableArea'), { scale: 2, backgroundColor: '#ffffff', useCORS: true }); lastImg = c.toDataURL('image/jpeg', 0.92); }
-    else lastImg = canvas.toDataURL('image/jpeg', 0.92);
-  } catch (e) { lastImg = canvas.toDataURL('image/jpeg', 0.92); }
+    sheet = buildSheet();
+    await Promise.all([...sheet.querySelectorAll('img')].map(i => i.decode?.().catch(() => { })));
+    if (!window.html2canvas) throw new Error('html2canvas yok');
+    const h = Math.max(1131, sheet.scrollHeight);
+    const c = await window.html2canvas(sheet, { scale: 1.5, backgroundColor: '#ffffff', width: 1600, height: h, windowWidth: 1600, x: 0, y: 0, scrollX: 0, scrollY: 0, onclone: doc => { const sh = doc.querySelector('.sheet'); if (sh) { sh.style.left = '0px'; sh.style.position = 'absolute'; } } });
+    lastImg = c.toDataURL('image/jpeg', 0.92);
+  } catch (e) { console.error(e); lastImg = canvas.toDataURL('image/jpeg', 0.92); }
+  sheet?.remove();
   $('exportPreviewImg').src = lastImg; $('exportOverlay').classList.add('open');
   if (mode === 'pdf') pdfOut(); else download(lastImg, `Playbook_${S().metaNo || '1'}.jpg`);
 }
@@ -1131,7 +1169,8 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'drill-pick': selectDrill(s, d); break;
-    case 'add-drill': { const sec = sections()[s]; sec.drills.push(newDrill({ frames: [emptyFrame(frame().courtType)] })); aS = s; aD = sec.drills.length - 1; aF = 0; renderSections(); loadDrillToBoard(); save(); break; }
+    case 'drill-edit': { const dr = sections()[s].drills[d]; editId = editId === dr.id ? null : dr.id; if (s !== aS || d !== aD) { aS = s; aD = d; aF = 0; loadDrillToBoard(); } renderSections(); break; }
+    case 'add-drill': { const sec = sections()[s]; const nd = newDrill({ frames: [emptyFrame(frame().courtType)] }); sec.drills.push(nd); editId = nd.id; aS = s; aD = sec.drills.length - 1; aF = 0; renderSections(); loadDrillToBoard(); save(); break; }
     case 'drill-dup': { const sec = sections()[s]; const n = clone(sec.drills[d]); n.id = uid('d'); n.title += ' (kopya)'; sec.drills.splice(d + 1, 0, n); aD = d + 1; renderSections(); loadDrillToBoard(); save(); break; }
     case 'drill-up': case 'drill-down': {
       const L = flat(); const idx = L.findIndex(x => x.s === s && x.i === d); const to = idx + (a === 'drill-up' ? -1 : 1);
