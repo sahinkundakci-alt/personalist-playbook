@@ -434,7 +434,7 @@ div.note-lbl{flex-direction:row;align-items:center;gap:6px}
 .edit-tag{background:#f59e0b;color:#111;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:800;margin-left:4px}
 body.pv-ro .pv .toolbar,body.pv-ro .pv #courtToggleContainer,body.pv-ro .pv .add-frame-btn,body.pv-ro .pv .thumb-top button,body.pv-ro .pv .corner-resizer,body.pv-ro .pv .thumb-resizer,.pv #videoModeBtn,.pv #coachBoardBtn{display:none!important}
 #modal.top{z-index:9999}
-@media (max-width:760px){.pv-body{grid-template-columns:minmax(0,1fr);overflow-y:auto}.pv-board,.pv-info{overflow:visible}}
+@media (max-width:760px){.pv-body{display:flex;flex-direction:column;overflow-y:auto}.pv-board,.pv-info{flex:none;overflow:visible;min-height:auto}.pv-info{margin-bottom:8px}}
 
 /* koyu tema: gri tonları */
 html[data-theme=dark]{color-scheme:dark;--text:#e6e6e6;--muted:#a3a3a3;--border:#454545}

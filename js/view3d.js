@@ -228,7 +228,7 @@ export function createView3D(pane, api) {
     }
     // potalar
     const bks = type === 'full' ? [{ y: RIM_Y, d: 1 }, { y: L - RIM_Y, d: -1 }] : [{ y: RIM_Y, d: 1 }];
-    for (const b of bks) env.add(hoop(b.y - L / 2, b.d));
+    hoops = []; for (const b of bks) { const h = hoop(b.y - L / 2, b.d); h.userData.z = b.y - L / 2; hoops.push(h); env.add(h); }
     paintCourt();
   }
   function hoop(zr, d) {
@@ -246,7 +246,7 @@ export function createView3D(pane, api) {
     const wrap = new THREE.Mesh(GEO.box, new THREE.MeshStandardMaterial({ color: 0x0e7490 })); wrap.scale.set(0.4, 1.6, 0.4); wrap.position.copy(pole.position); wrap.position.y = 0.8; g.add(wrap);
     return g;
   }
-  let paintedFrame = null;
+  let paintedFrame = null; var hoops = [];
   function paintCourt(f) {
     f = f || paintedFrame || api.frames()[api.active()];
     paintedFrame = f;
@@ -301,10 +301,31 @@ export function createView3D(pane, api) {
     const needH = (L + 3.2) / 2 / v, needW = (15 + 3.2) / 2 / (v * a);
     return Math.max(needH, needW) * (phi > 0.6 ? 0.82 : 1);
   }
+  // Kamerayı alanın şekline göre ayarla: saha köşeleri ve potalar ekrana sığacak en yakın mesafe
+  const tmpCam = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+  function fitCam(theta, phi) {
+    const w = renderer.domElement.clientWidth || 600, h = renderer.domElement.clientHeight || 440;
+    tmpCam.fov = cam.fov; tmpCam.aspect = w / h; tmpCam.updateProjectionMatrix();
+    const hz = (courtType === 'full' ? [RIM_Y, L - RIM_Y] : [RIM_Y]).map(y => y - L / 2);
+    const pts = [[-7.8, 0, -L / 2 - 0.3], [7.8, 0, -L / 2 - 0.3], [-7.8, 0, L / 2 + 0.3], [7.8, 0, L / 2 + 0.3], ...hz.map(z => [0, 4.0, z])].map(a => new THREE.Vector3(...a));
+    let tx = 0, tz = 0, dist = 20;
+    const place = (d) => { const sp = Math.sin(phi); tmpCam.position.set(tx + d * sp * Math.sin(theta), d * Math.cos(phi), tz + d * sp * Math.cos(theta)); tmpCam.lookAt(tx, phi > 0.5 ? 1 : 0, tz); tmpCam.updateMatrixWorld(); };
+    const box = d => { place(d); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { const q = p.clone().project(tmpCam); if (q.z > 1) return null; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { x0, x1, y0, y1 }; };
+    for (let it = 0; it < 5; it++) {
+      let lo = 3, hi = 90;
+      for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; const b = box(m); if (b && b.x0 > -0.94 && b.x1 < 0.94 && b.y0 > -0.9 && b.y1 < 0.86) hi = m; else lo = m; }
+      dist = hi; const b = box(dist); if (!b) break;
+      const cy = (b.y0 + b.y1) / 2, cx = (b.x0 + b.x1) / 2;
+      // ekran merkezine kaydır: ileri yön ve yan yön
+      const f = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta)), r = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+      const k = dist * 0.35; tx += f.x * cy * k + r.x * cx * k; tz += f.z * cy * k + r.z * cx * k;
+    }
+    return { theta, phi, dist, tx, tz };
+  }
   const PRESET = {
     top: () => ({ theta: 0, phi: 0.02, dist: fitDist(0), tx: 0, tz: 0 }),
-    tilt: () => ({ theta: 0, phi: 0.82, dist: fitDist(0.82) * 1.05, tx: 0, tz: courtType === 'full' ? 0 : -1.5 }),
-    tv: () => ({ theta: Math.PI / 2, phi: 1.12, dist: 15, tx: 0, tz: courtType === 'full' ? 0 : -1 })
+    tilt: () => fitCam(0, 0.82),
+    tv: () => fitCam(Math.PI / 2, 1.1)
   };
   function goTo(p, ms = 650) { const from = { ...cam }; const t0 = performance.now(); tween = { from, to: p, t0, ms }; }
   function setCam(v) {
@@ -468,6 +489,10 @@ export function createView3D(pane, api) {
       ballShadow.position.set(p.x, 0.013, p.z); const sc = THREE.MathUtils.clamp(1 - p.y / 6, 0.3, 1); ballShadow.scale.set(sc, sc, 1);
     } else { ball.visible = false; ballShadow.visible = false; }
     applyCam(dt);
+    for (const h of hoops) {
+      const near = mode !== 'pov' && cam.phi > 0.35 && (camera.position.z - cam.tz) * (h.userData.z - cam.tz) > 0 && Math.abs(h.userData.z - cam.tz) > 2 && Math.abs(Math.sin(cam.theta)) < 0.7;
+      if (h.userData.near !== near) { h.userData.near = near; h.traverse(o => { if (o.material) { o.material.userData.op ??= o.material.opacity; o.material.transparent = true; o.material.opacity = near ? 0.18 : o.material.userData.op; o.material.depthWrite = !near; o.material.needsUpdate = true; } }); }
+    }
     renderer.render(scene, camera);
   }
 

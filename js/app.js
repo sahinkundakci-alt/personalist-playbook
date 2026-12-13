@@ -205,7 +205,8 @@ let dpr = 1, lay = null;
 const aspectOf = f => { const s = S(); return (f.courtType === 'full' ? (s.canvasHeightFull || 860) : (s.canvasHeight || 440)) / 600; };
 function sizeCanvas() {
   const w = wrap.clientWidth || 600; const f = frame();
-  const h = Math.round(w * aspectOf(f));
+  let h = Math.round(w * aspectOf(f));
+  if (pv) h = Math.min(h, Math.max(300, Math.round(innerHeight * (innerWidth <= 760 ? 0.5 : 0.62))));
   canvas.style.height = h + 'px';
   dpr = Math.min(2.5, (window.devicePixelRatio || 1) * (ui.zoom || 1));
   const W = Math.round(w * dpr), H = Math.round(h * dpr);
