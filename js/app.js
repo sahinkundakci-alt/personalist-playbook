@@ -831,6 +831,7 @@ async function liveStart(s, i) {
   Object.assign(live, { on: true, s, d: i, paused: false });
   liveEnterExpl(true);
   try { live.wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  try { if (NATIVE) await NP().KeepAwake?.keepAwake(); } catch (e) { }
   clearInterval(live.int); live.int = setInterval(liveTick, 250);
   liveOpen();
 }
@@ -861,7 +862,7 @@ function liveFinish() {
 }
 function liveClose(stop) {
   $('live').hidden = true; cancelAnimationFrame(live.animReq);
-  if (stop) { live.on = false; clearInterval(live.int); try { live.wake?.release(); } catch (e) { } $('liveDock').hidden = true; }
+  if (stop) { live.on = false; clearInterval(live.int); try { live.wake?.release(); } catch (e) { } try { if (NATIVE) NP().KeepAwake?.allowSleep(); } catch (e) { } $('liveDock').hidden = true; }
   else $('liveDock').hidden = !live.on;
 }
 function liveOpen() { $('live').hidden = false; $('liveDock').hidden = true; liveRender(); liveAnim(); }
@@ -1025,7 +1026,21 @@ async function exportImg(mode) {
   $('exportPreviewImg').src = lastImg; $('exportOverlay').classList.add('open');
   if (mode === 'pdf') pdfOut(); else download(lastImg, `Playbook_${S().metaNo || '1'}.jpg`);
 }
-function download(href, name) { const a = document.createElement('a'); a.download = name; a.href = href; document.body.appendChild(a); a.click(); a.remove(); }
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+const NP = () => window.Capacitor?.Plugins || {};
+async function nativeSave(href, name) { // APK içinde: dosyayı yaz, paylaş menüsünü aç
+  try {
+    let b64;
+    if (href.startsWith('data:')) b64 = href.split(',')[1];
+    else { const blob = await (await fetch(href)).blob(); b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); }); }
+    const w = await NP().Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
+    await NP().Share.share({ title: name, dialogTitle: 'Kaydet veya paylaş', files: [w.uri] });
+  } catch (e) { if (!String(e?.message || e).includes('cancel')) toast('Paylaşılamadı: ' + (e?.message || e)); }
+}
+function download(href, name) {
+  if (NATIVE) { nativeSave(href, name); return; }
+  const a = document.createElement('a'); a.download = name; a.href = href; document.body.appendChild(a); a.click(); a.remove();
+}
 function pdfOut() {
   if (!lastImg) return;
   if (window.jspdf?.jsPDF) {
@@ -1033,11 +1048,12 @@ function pdfOut() {
     const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
     const img = $('exportPreviewImg'); const r = img.naturalHeight / img.naturalWidth || 0.6;
     let w = W - 10, h = w * r; if (h > H - 10) { h = H - 10; w = h / r; }
-    pdf.addImage(lastImg, 'JPEG', (W - w) / 2, 5, w, h); pdf.save(`Playbook_${S().metaNo || '1'}.pdf`); toast('📄 PDF indirildi');
+    pdf.addImage(lastImg, 'JPEG', (W - w) / 2, 5, w, h); const pn = `Playbook_${S().metaNo || '1'}.pdf`; if (NATIVE) nativeSave(pdf.output('datauristring'), pn); else { pdf.save(pn); toast('📄 PDF indirildi'); }
   } else window.print();
 }
 async function shareImg() {
   if (!lastImg) return;
+  if (NATIVE) return nativeSave(lastImg, `Playbook_${S().metaNo || '1'}.jpg`);
   try { const b = await (await fetch(lastImg)).blob(); const f = new File([b], 'Playbook.jpg', { type: 'image/jpeg' }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ title: 'Playbook', files: [f] }); return; } } catch (e) { }
   alertBox('Paylaşım desteklenmiyor', 'Görselin üzerine basılı tutarak kaydedebilirsin.');
 }
@@ -1301,4 +1317,4 @@ window.addEventListener('pagehide', () => save(true));
 load(); applyUI(); loadSessionToUI(curId); timerUI();
 document.fonts?.ready?.then(() => { render(); renderThumbs(); });
 setTimeout(showHint, 1500);
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) navigator.serviceWorker.register('sw.js').catch(() => { });
