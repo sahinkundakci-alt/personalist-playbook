@@ -12,3 +12,9 @@ Basketbol antrenörü için antrenman planlama ve drill defteri.
 Kayıtlar cihazın tarayıcısında tutulur. Cihaz değiştirmeden önce Menü → Yedekle.
 
 3D hareketler: Motifect Sports & Athletics paketi temel alınarak dönüştürülmüştür.
+
+## Drill ve Set Havuzu
+
+`tools/pool/` içindeki dosyalar havuzu üretir: her drill/set isimli saha noktaları ve eylemlerle tarif edilir,
+`python3 tools/pool/build.py` bunları programın adım formatına çevirir, otomatik kontrol eder ve `data/pool.json` dosyasını yazar.
+Metinler kaynaklardan derlenip yeniden yazılmıştır; kaynak linkleri her öğede not olarak durur.

@@ -1,0 +1,35 @@
+{
+ "def": [
+  {"t": "Coach's Clipboard – Bireysel savunma drilleri", "u": "https://www.coachesclipboard.net/basketballdefenseinddrills.html"},
+  {"t": "Breakthrough Basketball – 7 Best Defensive Drills", "u": "https://www.breakthroughbasketball.com/defense/7-best-drills"},
+  {"t": "Jr. NBA – Savunma beceri ve drilleri", "u": "https://jr.nba.com/category/basketball-skills-and-drills/defense/page/2"},
+  {"t": "Coaching Toolbox – Defensive Drills", "u": "https://coachingtoolbox.net/defensive-drills"},
+  {"t": "Coach's Clipboard – Close-out drilleri", "u": "https://coachesclipboard.net/DefenseCloseOutDrill.html"},
+  {"t": "FastModel – Shell Defense Progressions", "u": "https://playbank.fastmodelsports.com/library/basketball/fastdraw/399212/play-Shell-Defense-Progressions"},
+  {"t": "Breakthrough Basketball – 11 Defensive Drills (Jim Huber)", "u": "https://www.breakthroughbasketball.com/pdfs/11defensedrills.pdf"}
+ ],
+ "shot": [
+  {"t": "Breakthrough Basketball – Shooting Drills", "u": "https://www.breakthroughbasketball.com/drills/shooting-drills"},
+  {"t": "Breakthrough Basketball – 7 Shooting Drill Types", "u": "https://www.breakthroughbasketball.com/training/shooting-drill-types"},
+  {"t": "Breakthrough Basketball – Form Shooting Drill", "u": "https://www.breakthroughbasketball.com/drills/formshooting"},
+  {"t": "Breakthrough Basketball – Shooting Drills for Players", "u": "https://www.breakthroughbasketball.com/training/shooting-drills"},
+  {"t": "Human Kinetics – Shooting off the Catch (Hal Wissel)", "u": "https://us.humankinetics.com/blogs/excerpt/shooting-off-the-catch-drill-focuses-on-the-fundamentals"}
+ ],
+ "blob": [
+  {"t": "Breakthrough Basketball – 6 BLOB plays from the Box", "u": "https://www.breakthroughbasketball.com/plays/baseline-box-plays"},
+  {"t": "Breakthrough Basketball – 3 Must-Have BLOBs", "u": "https://www.breakthroughbasketball.com/offense/three-blobs"},
+  {"t": "Coach's Clipboard – Box out-of-bounds plays", "u": "https://www.coachesclipboard.net/OBBoxPlays.html"},
+  {"t": "Coach's Clipboard – Youth out-of-bounds plays", "u": "https://www.coachesclipboard.net/youth/YouthBasketballOBPlays.html"},
+  {"t": "The Hoops Geek – BLOB plays", "u": "https://thehoopsgeek.com/basketball-plays/tag/blob/"},
+  {"t": "Hoop Coach – Chicago zone BLOB", "u": "https://www.hoopcoach.org/chicago-zone-blob"},
+  {"t": "Coaching Toolbox – BLOBs", "u": "https://coachingtoolbox.net/category/blobs"}
+ ],
+ "slob": [
+  {"t": "Coach's Clipboard – Sideline out-of-bounds plays", "u": "https://www.coachesclipboard.net/SidelinePlays.html"},
+  {"t": "Coaching Toolbox – SLOBs", "u": "https://coachingtoolbox.net/category/slobs"},
+  {"t": "Breakthrough Basketball – 11 Best SLOBs", "u": "https://breakthroughbasketball.com/lg/Best_Sideline_Out-of-Bounds_Plays.html"},
+  {"t": "Coach's Clipboard – Youth sideline plays", "u": "https://www.coachesclipboard.net/youth/SidelinePlays.html"},
+  {"t": "Hoop Coach – Sideline lob play", "u": "https://www.hoopcoach.org/sideline-out-of-bounds-lob-play"},
+  {"t": "Coaching Toolbox – NCAA zone SLOBs", "u": "https://coachingtoolbox.net/plays/ncaa-zone-slobs.html"}
+ ]
+}
