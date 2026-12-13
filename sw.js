@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önbellekten aç, arka planda güncelle
-const CACHE = 'playbook-v18-3';
+const CACHE = 'playbook-v18-4';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/court.js', 'js/timeline.js', 'js/view3d.js', 'js/clips.js',
   'vendor/three.module.min.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js',
   'fonts/bc-500.woff2', 'fonts/bc-700.woff2', 'fonts/bc-800.woff2', 'fonts/bc-ext-500.woff2', 'fonts/bc-ext-700.woff2', 'fonts/bc-ext-800.woff2',

@@ -85,6 +85,9 @@ def build_frames(play, court='half'):
                 pos[a[1]] = P(a[2])
     return frames
 
+# Paralel yazımda iki kez girmiş drill'ler: diğer kategorideki kopya kalır
+EXCLUDE = {'Boyalı Alan Kayma Testi', 'Weave ve 2v1 Dönüş', 'Yıldız Pas Isınması', 'Dört Köşe Pas Isınması', 'Arkadan Kovalama Lay-up', '3 Dripling Sınırlı 1v1', '1v1 Sınırlı Dripling'}
+
 CATS_DRILL = {'isinma', 'savunma', 'hucum', 'sut', 'gecis', 'kondisyon', 'oyun', 'diger', 'dripling', 'pas', 'ribaund'}
 CATS_SET = {'blob', 'slob', 'yarisaha', 'ato', 'motion', 'zon', 'baski', 'macsonu', 'savsistem'}
 
@@ -122,11 +125,24 @@ def validate(items, sources_ok):
 def main():
     base = pathlib.Path(__file__).parent
     src = json.load(open(base / 'sources.json'))
+    for extra in sorted(base.glob('sources_*.json')):
+        try: src.update(json.load(open(extra)))
+        except Exception as e: print('HATA kaynak dosyası okunamadı', extra.name, e); sys.exit(1)
     ok = {s['u'] for v in src.values() for s in v}
     items = []
-    for f in sorted(base.glob('data_*.py')):
+    only = [a for a in sys.argv[1:] if a.endswith('.py')]
+    files = [base / o for o in only] if only else sorted(base.glob('data_*.py'))
+    existing = set()
+    if only:  # başka dosyalardaki başlıklarla çakışma kontrolü
+        for f in sorted(base.glob('data_*.py')):
+            if f.name in only: continue
+            spec = importlib.util.spec_from_file_location(f.stem, f); m = importlib.util.module_from_spec(spec)
+            try: spec.loader.exec_module(m); existing |= {re.sub(r'\W', '', r['title'].lower()) for r in m.ITEMS}
+            except Exception: pass
+    for f in files:
         spec = importlib.util.spec_from_file_location(f.stem, f); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
         for raw in m.ITEMS:
+            if raw['title'] in EXCLUDE: continue
             it = dict(raw); it['kind'] = m.KIND; it.setdefault('cat', m.CAT)
             play = it.pop('play'); play['_t'] = it['title']
             it['frames'] = build_frames(play, it.get('court', 'half'))
@@ -135,10 +151,13 @@ def main():
             it['id'] = 'pool_' + re.sub(r'[^a-z0-9]+', '_', (m.CAT + '_' + it['title']).lower().translate(str.maketrans('çğıöşüâî', 'cgiosuai')))[:60]
             items.append(it)
     errs = validate(items, ok)
+    for it in items:
+        if re.sub(r'\W', '', it['title'].lower()) in existing: errs.append('başka dosyada aynı başlık var: ' + it['title'])
     for e in errs: print('HATA:', e)
     from collections import Counter
     print('toplam', len(items), dict(Counter((i['kind'], i['cat']) for i in items)))
     if errs and '--force' not in sys.argv: sys.exit(1)
+    if only: print('KONTROL TAMAM (dosya yazılmadı)'); return
     out = {'v': 1, 'built': '2026-12-13', 'items': items}
     p = base.parent.parent / 'data' / 'pool.json'; p.parent.mkdir(exist_ok=True)
     json.dump(out, open(p, 'w'), ensure_ascii=False, separators=(',', ':'))
