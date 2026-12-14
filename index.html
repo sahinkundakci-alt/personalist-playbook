@@ -119,6 +119,7 @@
             <button class="tool-btn active" data-tool="cut" title="Koşu">➔<span>Koşu</span></button>
             <button class="tool-btn" data-tool="dribble" title="Dripling">〰<span>Drip</span></button>
             <button class="tool-btn" data-tool="pass" title="Pas">⇢<span>Pas</span></button>
+            <button class="tool-btn" data-tool="dho" title="Elden teslim (hand-off): toplu oyuncudan alıcıya çiz">⇉<span>DHO</span></button>
             <button class="tool-btn" data-tool="screen" title="Perde">⊥<span>Perde</span></button>
             <button class="tool-btn pnr-special" data-tool="pnr" title="Pick &amp; Roll">⚡<span>P&amp;R</span></button>
             <button class="tool-btn" data-tool="shoot" title="Şut">◎<span>Şut</span></button>
@@ -147,7 +148,8 @@
             <div class="v3-top">
               <button class="v3-btn" data-act="v3-cam" data-v="top">Üst</button>
               <button class="v3-btn" data-act="v3-cam" data-v="tilt">Eğik</button>
-              <button class="v3-btn" data-act="v3-cam" data-v="tv">Yayın</button>
+              <button class="v3-btn" data-act="v3-cam" data-v="tv">Yan</button>
+              <button class="v3-btn" data-act="v3-cam" data-v="bc">Yayın</button>
               <button class="v3-btn" data-act="v3-cam" data-v="pov">👁 Oyuncu</button>
               <span class="v3-info" id="v3Info">Bir oyuncuya dokun: onun gözünden bak</span>
               <button class="v3-btn exit" data-act="view2d">✕ 2D</button>
@@ -156,7 +158,11 @@
               <button class="v3-btn play" id="v3Play" data-act="v3-play">▶ Oynat</button>
               <span class="v3-step" id="v3Step">Adım 1/1</span>
               <select id="v3Speed" class="v3-sel" aria-label="Hız"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+              <button class="v3-btn rec" id="v3Rec" data-act="v3-rec" title="Oyunu dikey video olarak kaydet">⏺ Video</button>
             </div>
+            <div class="v3-cap" id="v3Cap" hidden></div>
+            <canvas class="v3-recview" id="v3RecView" hidden></canvas>
+            <div class="v3-recbar" id="v3RecBar" hidden><span class="dot"></span><span id="v3RecTxt">Kayıt</span><button class="v3-btn" data-act="v3-rec-stop">■ Durdur</button></div>
             <div class="v3-loading" id="v3Loading">3D salon hazırlanıyor…</div>
           </div>
 
@@ -179,6 +185,7 @@
 
           <div class="corner-resizer" id="cornerResizer" title="Sahayı boyutlandır">↘</div>
         </div>
+        <div class="cap-row" id="capRow"><span class="cap-lbl">📝 <b id="capNo">Adım 1</b></span><input id="capInput" maxlength="140" placeholder="Bu adımda ne oluyor? (3D oynatmada ve videoda altyazı olur)"></div>
       </div>
 
       <div class="diagrams-tray">

@@ -3,8 +3,9 @@
 Basketbol antrenörü için antrenman planlama ve drill defteri.
 
 - Antrenman günleri, bölümler ve süreli driller (saat planı ve anlatım/geçiş süreleri)
-- Ölçekli taktik tahtası: koşu, dripling, pas, perde, P&R, şut; adım adım animasyon
-- 3D salon: üstten görünüm, iki parmakla eğme, oyuncu gözünden bakış
+- Ölçekli taktik tahtası: koşu, dripling, pas, elden teslim (DHO), perde, P&R, şut; adım adım animasyon ve adım notları (altyazı)
+- 3D salon: Personalist mankeni (forma, numara), iki parmakla 2D'den 3D'ye geçiş, Üst/Eğik/Yan/Yayın kameraları, oyuncu gözünden bakış,
+  sarı odak halkası, perdeye takılan savunmacı, dikey (9:16) video kaydı
 - Drill kütüphanesi, yoklama, 1v1–5v5 eşleşmeler
 - Canlı mod (telefon/tablet), antrenman sonu verim raporu
 - İnternetsiz çalışır, ana ekrana uygulama olarak eklenebilir
@@ -12,6 +13,7 @@ Basketbol antrenörü için antrenman planlama ve drill defteri.
 Kayıtlar cihazın tarayıcısında tutulur. Cihaz değiştirmeden önce Menü → Yedekle.
 
 3D hareketler: Motifect Sports & Athletics paketi temel alınarak dönüştürülmüştür.
+Manken: Personalist PRO'daki figür (`tools/manken/convert.py` ile `data/manken.*` dosyalarına çevrilir).
 
 ## Drill ve Set Havuzu
 

@@ -157,6 +157,12 @@ export function drawLine(g, lay, line, alpha = 1) {
     g.lineWidth = 5 * sc; g.beginPath();
     g.moveTo(at.x - 11 * sc * Math.sin(a), at.y + 11 * sc * Math.cos(a));
     g.lineTo(at.x + 11 * sc * Math.sin(a), at.y - 11 * sc * Math.cos(a)); g.stroke();
+  } else if (t === 'dho') {
+    // elden teslim: düz çizgi, ucunda iki paralel çubuk (‖)
+    polyPath(g, pts); g.stroke();
+    const a = Math.atan2(end.y - prev.y, end.x - prev.x), nx = -Math.sin(a), ny = Math.cos(a), ux = Math.cos(a), uy = Math.sin(a);
+    g.lineWidth = 3.5 * sc;
+    for (const o of [-4 * sc, 4 * sc]) { g.beginPath(); g.moveTo(end.x + ux * o + nx * 11 * sc, end.y + uy * o + ny * 11 * sc); g.lineTo(end.x + ux * o - nx * 11 * sc, end.y + uy * o - ny * 11 * sc); g.stroke(); }
   } else if (t === 'shoot') {
     g.setLineDash([3 * sc, 5 * sc]); polyPath(g, pts); g.stroke(); g.setLineDash([]);
     g.lineWidth = 2.5 * sc;

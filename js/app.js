@@ -259,6 +259,7 @@ function render() {
   const f = frame();
   lay = mkLayout(canvas.width, canvas.height, f.courtType, dpr);
   paintFrame(ctx, lay, f, { sel: selTok });
+  const ci = $('capInput'); if (ci && document.activeElement !== ci) ci.value = f.cap || ''; const cn = $('capNo'); if (cn) cn.textContent = `Adım ${aF + 1}`;
   if (activeLine) drawLine(ctx, lay, withColor(activeLine, f));
 }
 new ResizeObserver(() => { render(); if (v3 && v3on) v3.resize(); }).observe(wrap);
@@ -361,7 +362,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   const ts = t || hitToken(f, p, 0.95); let tokenId = ts ? ts.id : null; let start = ts ? { x: ts.x, y: ts.y } : p;
-  if (tool === 'pass' || tool === 'shoot') { const h = holderOf(f); if (h && dist(h, p) < 1.2) { tokenId = h.id; start = { x: h.x, y: h.y }; } }
+  if (tool === 'pass' || tool === 'shoot' || tool === 'dho') { const h = holderOf(f); if (h && dist(h, p) < 1.2) { tokenId = h.id; start = { x: h.x, y: h.y }; } }
   activeLine = { type: tool, tokenId, points: [start] };
 });
 canvas.addEventListener('pointermove', e => {
@@ -370,7 +371,8 @@ canvas.addEventListener('pointermove', e => {
   if (gesture) {
     const ps = [...pointers.values()]; if (ps.length < 2) return;
     const y = (ps[0].y + ps[1].y) / 2;
-    if (!gesture.fired && gesture.y0 - y > 40) { gesture.fired = true; enter3D(true); }
+    if (!gesture.fired && gesture.y0 - y > 40) { gesture.fired = true; gesture.y1 = y; enter3D(true); }
+    else if (gesture.fired && v3 && v3on) v3.gestureTilt(gesture.y1 - y);
     return;
   }
   const f = frame(); const p = posM(e);
@@ -386,7 +388,7 @@ canvas.addEventListener('pointermove', e => {
 });
 function endPointer(e) {
   pointers.delete(e.pointerId);
-  if (gesture) { if (pointers.size === 0) gesture = null; return; }
+  if (gesture) { if (gesture.fired && !gesture.done) { gesture.done = true; v3?.gestureEnd(ui.cam3d || 'tilt'); } if (pointers.size === 0) gesture = null; return; }
   const f = frame();
   if (drag) {
     if (drag.ball) { const h = hitToken(f, f.ball, 0.8); f.ball = h ? { x: h.x, y: h.y, holder: h.id } : { ...f.ball, holder: null, free: true }; }
@@ -397,6 +399,15 @@ function endPointer(e) {
     let len = 0; for (let i = 1; i < l.points.length; i++) len += dist(l.points[i], l.points[i - 1]);
     if (len > 0.4) {
       if (l.type === 'pass') { const end = l.points[l.points.length - 1]; const r = hitToken(f, end, 1); if (r && r.id !== l.tokenId) l.points[l.points.length - 1] = { x: r.x, y: r.y }; }
+      if (l.type === 'dho') { // elden teslim: alıcıyı kaydet, çizgi alıcının yarım metre önünde biter
+        const me = f.tokens.find(t => t.id === l.tokenId); const end = l.points[l.points.length - 1];
+        const r = f.tokens.filter(t => t.id !== l.tokenId && (!me || t.team === me.team)).map(t => ({ t, d: dist(t, end) })).sort((a, b) => a.d - b.d)[0];
+        if (r && r.d < 1.6) {
+          l.to = r.t.id; const from = l.points.length > 2 ? l.points[l.points.length - 3] : l.points[0];
+          const dx = r.t.x - from.x, dy = r.t.y - from.y, dd = Math.hypot(dx, dy) || 1;
+          l.points[l.points.length - 1] = { x: r.t.x - dx / dd * 0.55, y: r.t.y - dy / dd * 0.55 };
+        } else toast('DHO: çizgiyi topu alacak oyuncuya kadar çiz');
+      }
       if (l.points.length > 3) l.points = simplify(l.points, 0.08);
       snap(); f.lines.push(l); changed();
     } else {
@@ -484,14 +495,15 @@ function startAnim() {
     sizeCanvas();
     const fA = d.frames[i], fB = d.frames[i + 1];
     const l = mkLayout(canvas.width, canvas.height, fA.courtType, dpr);
-    paintFrame(ctx, l, fA, { state: stateWithHeading(fA, fB, t), linesFrame: fA, lineAlpha: 0.35 });
+    animStep = i; paintFrame(ctx, l, fA, { state: stateWithHeading(fA, fB, t, d.frames[i - 1]), linesFrame: fA, lineAlpha: 0.35 });
     animReq = requestAnimationFrame(step);
   };
   animReq = requestAnimationFrame(step);
 }
 const lastPos = new Map();
-function stateWithHeading(fA, fB, t) {
-  const st = stateAt(fA, fB, t, fA.courtType);
+let animStep = 0;
+function stateWithHeading(fA, fB, t, fPrev) {
+  const st = stateAt(fA, fB, t, fA.courtType, fPrev);
   for (const tk of st.tokens) {
     const lp = lastPos.get(tk.id);
     if (lp && dist(lp, tk) > 0.01) tk.heading = Math.atan2(tk.y - lp.y, tk.x - lp.x); else tk.heading = lp?.h ?? headingFor(fA, tk);
@@ -1028,7 +1040,7 @@ function liveAnim() {
     else {
       const seg = 1700, hold = 600, cyc = seg + hold, n = fr.length - 1; const el = (now - live.animT0) % (cyc * n);
       const i = Math.floor(el / cyc), t = Math.min(1, (el - i * cyc) / seg);
-      paintFrame(g, l, fr[i], { state: stateAt(fr[i], fr[i + 1], t, fr[i].courtType), linesFrame: fr[i], lineAlpha: 0.4, drill: d });
+      paintFrame(g, l, fr[i], { state: stateAt(fr[i], fr[i + 1], t, fr[i].courtType, fr[i - 1]), linesFrame: fr[i], lineAlpha: 0.4, drill: d });
     }
     live.animReq = requestAnimationFrame(step);
   };
@@ -1202,7 +1214,7 @@ function openMenu() {
     <button class="m-btn" data-a="report">📊 Rapor ve verim geçmişi</button>
     <button class="m-btn" data-a="install">📲 Telefona / tablete uygulama olarak kur</button>
     <div class="m-label">Tema</div><div class="seg">${[['light', '☀ Açık'], ['dark', '◐ Koyu'], ['auto', '⚙ Cihaza göre']].map(([k, t]) => `<button class="${(ui.theme || 'light') === k ? 'on' : ''}" data-theme-set="${k}">${t}</button>`).join('')}</div>
-    </div><p style="font-size:12px">Personalist Playbook v18 · Kayıtlar bu cihazda tutulur. Cihaz değiştirmeden önce yedek al.</p>
+    </div><p style="font-size:12px">Personalist Playbook v19 · Kayıtlar bu cihazda tutulur. Cihaz değiştirmeden önce yedek al.</p>
     <div class="m-actions"><button class="m-btn primary" data-a="close">Kapat</button></div>`, c => {
     c.querySelector('[data-a="backup"]').onclick = backup;
     c.querySelector('[data-a="restore"]').onclick = () => { closeModal(); $('restoreInput').click(); };
@@ -1284,7 +1296,7 @@ function loadYT() {
 let v3 = null, v3on = false;
 async function enter3D(fromGesture) {
   if (videoOn) toggleVideo();
-  stopAnim();
+  const wasAnim = isAnim, fromStep = animStep; stopAnim();
   $('view3dPane').hidden = false; v3on = true; $('btn3d').classList.add('active');
   if (!v3) {
     $('v3Loading').hidden = false;
@@ -1293,12 +1305,18 @@ async function enter3D(fromGesture) {
       v3 = mod.createView3D($('view3dPane'), {
         frames: () => drill().frames, active: () => aF, setActive: i => { aF = i; document.querySelectorAll('.thumb-card').forEach((c, j) => c.classList.toggle('active', j === i)); $('activeDrillLabel').textContent = `${aS + 1}.${aD + 1} ${drill().title} · Adım ${aF + 1}/${drill().frames.length}`; },
         colors: () => ({ off: ui.offColor, def: ui.defColor }), name: t => tokenName(t), paintCourt: (g, l, f) => { drawCourt(g, l, f.courtType); f.lines.forEach(ln => drawLine(g, l, withColor(ln, f))); },
-        exit: () => exit3D(), info: t => { $('v3Info').textContent = t; }, step: (i, n) => { $('v3Step').textContent = `Adım ${i + 1}/${n}`; }, playing: p => { $('v3Play').textContent = p ? '⏸ Durdur' : '▶ Oynat'; }
+        exit: () => exit3D(), info: t => { $('v3Info').textContent = t; }, step: (i, n) => { $('v3Step').textContent = `Adım ${i + 1}/${n}`; }, playing: p => { $('v3Play').textContent = p ? '⏸ Durdur' : '▶ Oynat'; },
+        cap: txt => { const c = $('v3Cap'); c.textContent = txt || ''; c.hidden = !txt; },
+        title: () => ({ drill: drill().title || '', team: [S().metaTeam, S().metaCoach].filter(Boolean).join(' · ') }),
+        rec: (on, txt) => { $('v3RecBar').hidden = !on; $('v3RecView').hidden = !on; if (txt) $('v3RecTxt').textContent = txt; },
+        saveVideo: (blob, ext) => { const name = `Playbook_${(drill().title || 'oyun').replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 40)}.${ext}`; const url = URL.createObjectURL(blob); if (NATIVE) nativeSave(url, name); else { download(url, name); toast('🎬 Video indirildi'); } setTimeout(() => URL.revokeObjectURL(url), 60000); }
       });
     } catch (e) { console.error(e); $('v3Loading').textContent = '3D açılamadı: ' + e.message; return; }
     $('v3Loading').hidden = true; window.__pbv3 = v3;
   }
-  v3.show(fromGesture ? 'tilt' : 'tilt');
+  v3.show(fromGesture ? 'gesture' : (ui.cam3d || 'tilt'), ui.cam3d || 'tilt');
+  document.querySelectorAll('[data-act="v3-cam"]').forEach(b => b.classList.toggle('on', b.dataset.v === (ui.cam3d || 'tilt')));
+  if (wasAnim && drill().frames.length > 1) v3.playFrom(fromStep);
 }
 function exit3D() { if (!v3on) return; v3on = false; $('btn3d').classList.remove('active'); $('view3dPane').hidden = true; v3?.hide(); render(); }
 
@@ -1334,7 +1352,9 @@ document.addEventListener('click', async e => {
     case 'fullscreen': document.body.classList.toggle('coach-board-mode'); el.textContent = document.body.classList.contains('coach-board-mode') ? '✕ Normal' : '⛶ Tam Ekran'; setTimeout(render, 50); break;
     case 'view3d': v3on ? exit3D() : enter3D(false); break;
     case 'view2d': exit3D(); break;
-    case 'v3-cam': v3?.setCam(v); document.querySelectorAll('[data-act="v3-cam"]').forEach(b => b.classList.toggle('on', b === el)); break;
+    case 'v3-cam': v3?.setCam(v); document.querySelectorAll('[data-act="v3-cam"]').forEach(b => b.classList.toggle('on', b === el)); if (v !== 'pov') { ui.cam3d = v; save(); } break;
+    case 'v3-rec': v3?.record(); break;
+    case 'v3-rec-stop': v3?.stopRecord(); break;
     case 'v3-play': v3?.togglePlay(); break;
     case 'video': toggleVideo(); break;
     case 'video-launcher': $('videoLoadLauncher').classList.remove('hidden'); break;
@@ -1426,6 +1446,12 @@ document.addEventListener('click', async e => {
   }
 });
 $('v3Speed').addEventListener('change', e => v3?.setSpeed(+e.target.value));
+$('capInput').addEventListener('input', e => {
+  if (pv && !pv.edit) return;
+  const f = frame(); const v = e.target.value.trim(); if (v) f.cap = v; else delete f.cap;
+  clearTimeout(capT); capT = setTimeout(save, 600); if (v3 && v3on) v3.refreshCap();
+});
+let capT = 0;
 $('offColorPicker').addEventListener('input', e => { ui.offColor = e.target.value; render(); });
 $('defColorPicker').addEventListener('input', e => { ui.defColor = e.target.value; render(); });
 ['offColorPicker', 'defColorPicker'].forEach(id => $(id).addEventListener('change', () => { renderThumbs(); save(); if (v3 && v3on) v3.refresh(true); }));
@@ -1437,3 +1463,4 @@ load(); applyUI(); loadSessionToUI(curId); timerUI();
 document.fonts?.ready?.then(() => { render(); renderThumbs(); });
 setTimeout(showHint, 1500);
 if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) navigator.serviceWorker.register('sw.js').catch(() => { });
+window.__pbt = { frame: () => frame(), lay: () => lay };

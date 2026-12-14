@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CLIPS } from './clips.js';
 import { courtLen, nearestBasket, RIM_Y } from './court.js';
 import { stateAt, pathLen, MOVE_TYPES, holderOf } from './timeline.js';
+import { loadManken, mankenReady, SkinFigure } from './manken.js';
 
 const J = CLIPS.joints; const JI = Object.fromEntries(J.map((n, i) => [n, i])); const NJ = J.length;
 const RIM_H = 3.05;
@@ -73,7 +74,10 @@ function pose(kind, ph, out) {
     case 'slide': { const w = 0.2 + 0.12 * s; const w2 = 0.2 - 0.12 * s; return fk({ hipY: 0.84 + 0.02 * Math.abs(Math.cos(ph)), lean: 0.36, legs: { Left: leg(0.55, 1.05, w, 0, Math.max(0, s) * 0.06), Right: leg(0.55, 1.05, w2, 0, Math.max(0, -s) * 0.06) }, arms: { Left: arm(0.85, 0.3, 0.45), Right: arm(0.85, 0.3, 0.45) } }, out); }
     case 'dribble': { const e = 0.45 + 0.5 * (0.5 + 0.5 * s); return fk({ hipY: 0.9, lean: 0.3, legs: { Left: leg(0.42, 0.85, 0.15, 0.08), Right: leg(0.38, 0.8, 0.15, -0.06) }, arms: { Left: arm(0.55, 0.6, 1.0), Right: arm(0.3, 0.35, e) } }, out); }
     case 'hold': return fk({ hipY: 0.92, lean: 0.25, legs: { Left: leg(0.35, 0.72, 0.15, 0.05), Right: leg(0.35, 0.72, 0.15, -0.05) }, arms: { Left: arm(0.18, 0.75, 1.25, 0.15), Right: arm(0.15, 0.75, 1.25, 0.15) } }, out);
-    case 'screen': return fk({ hipY: 0.95, lean: 0.06, legs: { Left: leg(0.2, 0.4, 0.24), Right: leg(0.2, 0.4, 0.24) }, arms: { Left: arm(0.1, 0.55, 1.65, 0.55), Right: arm(0.1, 0.55, 1.65, 0.55) } }, out);
+    case 'screen': return fk({ hipY: 0.92 + 0.004 * s, lean: 0.1, legs: { Left: leg(0.3, 0.6, 0.3), Right: leg(0.3, 0.6, 0.3) }, arms: { Left: arm(0.12, 0.5, 1.75, 0.6), Right: arm(0.12, 0.5, 1.75, 0.6) } }, out);
+    case 'handoff': return fk({ hipY: 0.9, lean: 0.32, legs: { Left: leg(0.4, 0.85, 0.18, 0.1), Right: leg(0.35, 0.8, 0.18, -0.06) }, arms: { Left: arm(0.12, 1.2, 0.45, 0.22), Right: arm(0.12, 1.2, 0.45, 0.22) } }, out);
+    case 'receive': return fk({ hipY: 0.93, lean: 0.25, legs: { Left: leg(0.3, 0.6, 0.16, 0.06), Right: leg(0.3, 0.6, 0.16, -0.04) }, arms: { Left: arm(0.18, 1.0, 0.6, 0.2), Right: arm(0.18, 1.0, 0.6, 0.2) } }, out);
+    case 'bump': return fk({ hipY: 0.88, lean: 0.05 + 0.03 * s, legs: { Left: leg(0.45, 0.95, 0.24, -0.06), Right: leg(0.45, 0.95, 0.24, 0.04) }, arms: { Left: arm(0.5, 0.75, 1.1, 0.2), Right: arm(0.5, 0.75, 1.1, 0.2) } }, out);
     default: return fk({ hipY: 1.0 + 0.005 * s, lean: 0.08, legs: { Left: leg(0.12, 0.25, 0.07), Right: leg(0.12, 0.25, 0.07) }, arms: { Left: arm(0.14, 0.08, 0.35), Right: arm(0.14, 0.08, 0.35) } }, out);
   }
 }
@@ -84,7 +88,7 @@ const blobTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(3
 const ballTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#e8661a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2b1608'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); for (const x of [w / 4, 3 * w / 4]) { g.moveTo(x, 0); g.lineTo(x, h); } g.stroke(); g.beginPath(); g.ellipse(w / 2, h / 2, w * 0.18, h * 0.5, 0, 0, 7); g.stroke(); });
 
 /* ---------- manken ---------- */
-const GEO = { cyl: new THREE.CylinderGeometry(1, 1, 1, 12, 1), sph: new THREE.SphereGeometry(1, 16, 12), box: new THREE.BoxGeometry(1, 1, 1) };
+const GEO = { cyl: new THREE.CylinderGeometry(1, 1, 1, 12, 1), sph: new THREE.SphereGeometry(1, 16, 12), box: new THREE.BoxGeometry(1, 1, 1), ring: new THREE.RingGeometry(0.36, 0.46, 40) };
 const SKIN = new THREE.MeshStandardMaterial({ color: 0xd9a77c, roughness: 0.75 });
 const JOINT = new THREE.MeshStandardMaterial({ color: 0xb98559, roughness: 0.7 });
 const SHOE = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 });
@@ -110,7 +114,15 @@ function badgeTex(label, name, color) {
 class Mannequin {
   constructor(tok, color, name) {
     this.id = tok.id; this.team = tok.team; this.num = tok.num;
-    this.g = new THREE.Group();
+    this.g = new THREE.Group(); this.rise = 1;
+    const lbl0 = tok.team === 'off' ? String(tok.num) : 'X' + tok.num;
+    this.ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = 2; this.g.add(this.ring);
+    if (mankenReady()) {
+      this.fig = new SkinFigure(color, String(tok.num), JI); this.g.add(this.fig.g); this.mats = []; this.parts = [];
+      this.head = new THREE.Object3D(); this.headPos = new THREE.Vector3(); this.eyeDir = new THREE.Vector3(0, 0, 1);
+      this.common(tok, color, name, lbl0); return;
+    }
     const jersey = new THREE.MeshStandardMaterial({ color, roughness: 0.65 });
     const shorts = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.72), roughness: 0.7 });
     this.mats = [jersey, shorts];
@@ -139,6 +151,9 @@ class Mannequin {
     back.position.set(0, 0.22, -0.123); back.rotation.y = Math.PI; this.torso.add(back);
     const front = back.clone(); front.position.set(0, 0.22, 0.123); front.rotation.y = 0; front.scale.setScalar(0.7); this.torso.add(front);
     this.head = new THREE.Mesh(GEO.sph, SKIN); this.g.add(this.head);
+    this.common(tok, color, name, lbl);
+  }
+  common(tok, color, name, lbl) {
     const pick = new THREE.Mesh(GEO.cyl, PICK); pick.scale.set(0.4, 2, 0.4); pick.position.y = 1; pick.userData.man = this; this.pick = pick;
     this.root = new THREE.Group(); this.root.add(pick); this.g.add(this.root);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
@@ -148,7 +163,7 @@ class Mannequin {
     this.local = pose('idle', 0, new Float32Array(NJ * 3)); this.target = new Float32Array(NJ * 3); this.world = new Float32Array(NJ * 3);
     this.pos = new THREE.Vector2(tok.x, tok.y); this.heading = 0; this.ph = Math.random() * 6; this.clipT = 0; this.kind = 'idle';
   }
-  dispose() { this.g.traverse(o => { if (o.material?.map) o.material.map.dispose(); }); this.mats.forEach(m => m.dispose()); }
+  dispose() { if (this.fig) { this.fig.dispose(); this.badge.material.map.dispose(); this.ring.material.dispose(); return; } this.g.traverse(o => { if (o.material?.map) o.material.map.dispose(); }); this.mats.forEach(m => m.dispose()); }
   update(target, dt, X, Z, heading, smooth = 16) {
     const k = 1 - Math.exp(-dt * smooth);
     for (let i = 0; i < this.local.length; i++) this.local[i] += (target[i] - this.local[i]) * k;
@@ -156,6 +171,17 @@ class Mannequin {
     const c = Math.cos(this.heading), s = Math.sin(this.heading), L = this.local, W = this.world;
     for (let j = 0; j < NJ; j++) { const lx = L[j * 3], ly = L[j * 3 + 1], lz = L[j * 3 + 2]; W[j * 3] = X + lx * c + lz * s; W[j * 3 + 1] = ly; W[j * 3 + 2] = Z - lx * s + lz * c; }
     const P = i => _a.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]);
+    this.shadow.position.set(W[0], 0.012, W[2]); this.root.position.set(X, 0, Z); this.ring.position.set(X, 0.016, Z);
+    if (this.fig) {
+      this.fig.update(W, this.rise, X, Z);
+      const he = P(JI.Head).clone(), hend = _b.set(W[JI.HeadEnd * 3], W[JI.HeadEnd * 3 + 1], W[JI.HeadEnd * 3 + 2]).clone();
+      const hy = hend.clone().sub(he).normalize();
+      const eye = _m.set((W[JI.LeftEye * 3] + W[JI.RightEye * 3]) / 2, (W[JI.LeftEye * 3 + 1] + W[JI.RightEye * 3 + 1]) / 2, (W[JI.LeftEye * 3 + 2] + W[JI.RightEye * 3 + 2]) / 2).clone().sub(he);
+      eye.addScaledVector(hy, -eye.dot(hy)).normalize();
+      this.headPos.copy(he).addScaledVector(hy, 0.02).addScaledVector(eye, 0.03); this.eyeDir.copy(eye);
+      this.badge.position.set(he.x, (he.y + 0.55) * this.rise, he.z); this.shadow.scale.setScalar(0.9 * this.rise);
+      return;
+    }
     for (const p of this.parts) {
       if (p.t === 'joint') { p.m.position.copy(P(p.a)); p.m.scale.setScalar(p.r); continue; }
       const A = P(p.a).clone(); _b.set(W[p.b * 3], W[p.b * 3 + 1], W[p.b * 3 + 2]);
@@ -257,10 +283,75 @@ export function createView3D(pane, api) {
   }
 
   /* oyuncular & top */
+  loadManken().then(() => { if (on) { syncMen(true); } }).catch(() => { });
   const men = new Map(); const manGroup = new THREE.Group(); scene.add(manGroup);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.7 })); scene.add(ball);
   const ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
   let colorKey = '';
+  // sarı odak halkası, yükselme (2D halkadan ayağa kalkma), altyazı, kayıt durumu
+  const focusRing = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.58, 48), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, depthWrite: false }));
+  focusRing.rotation.x = -Math.PI / 2; focusRing.renderOrder = 3; focusRing.visible = false; scene.add(focusRing);
+  let focusId = null, lastHolder = null, riseK = 1, riseHold = false, gestureMode = false, gestureLast = 0, gesturePref = 'tilt', capText = '', rec = null;
+  function screenDir(id, f, fp) {
+    for (const fr of [f, fp]) {
+      if (!fr) continue; const l = (fr.lines || []).find(l => l.type === 'screen' && l.tokenId === id);
+      if (l && l.points.length > 1) { const a = l.points[Math.max(0, l.points.length - 4)], b = l.points[l.points.length - 1]; if (Math.hypot(b.x - a.x, b.y - a.y) > 0.05) return Math.atan2(b.x - a.x, b.y - a.y); }
+    }
+    return null;
+  }
+  function refreshCap() { if (playing || rec) return; const f = api.frames()[api.active()]; capText = f?.cap || ''; api.cap?.(capText); }
+  /* dikey video kaydı (9:16): sahne + başlık bandı + altyazı + imza */
+  function pickMime() { for (const m of ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) if (window.MediaRecorder?.isTypeSupported?.(m)) return m; return null; }
+  function fitText(g, t, x, y, maxW) { let fs = parseInt(g.font.match(/(\d+)px/)[1]); while (g.measureText(t).width > maxW && fs > 18) { fs -= 2; g.font = g.font.replace(/\d+px/, fs + 'px'); } g.fillText(t, x, y); }
+  function wrapLines(g, t, maxW) { const w = t.split(/\s+/); const out = []; let cur = ''; for (const x of w) { const c = cur ? cur + ' ' + x : x; if (g.measureText(c).width > maxW && cur) { out.push(cur); cur = x; } else cur = c; } if (cur) out.push(cur); return out.slice(0, 3); }
+  function record() {
+    if (rec) return;
+    const fr = api.frames(); if (fr.length < 2) { api.info('Video için en az 2 adım gerekli'); return; }
+    const mime = pickMime(), cv = pane.querySelector('#v3RecView');
+    if (!mime || !cv || !cv.captureStream) { api.info('Bu cihaz video kaydını desteklemiyor'); return; }
+    const W = 720, H = 1280; cv.width = W; cv.height = H;
+    exitPov(); mode = 'orbit'; gestureMode = false; riseK = 1;
+    const pr = renderer.getPixelRatio();
+    renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); aspOv = W / H;
+    // dikey kadraj: oyunun geçtiği alana yakınlaş (tüm adımlardaki oyuncular + pota)
+    const ang = { bc: [Math.PI, 0.95], tilt: [0, 0.82], tv: [Math.PI / 2, 1.1] }[lastPreset] || [Math.PI, 0.95];
+    const ap = []; for (const f of fr) for (const t of f.tokens) for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) { ap.push(new THREE.Vector3(t.x - 7.5 + dx, 0, t.y - L / 2 + dz), new THREE.Vector3(t.x - 7.5 + dx, 2.3, t.y - L / 2 + dz)); }
+    const bk = nearestBasket(fr[0].courtType, fr[0].tokens[0] || { x: 7.5, y: 2 }); ap.push(new THREE.Vector3(bk.x - 7.5, 3.6, bk.y - L / 2));
+    tween = null; Object.assign(cam, fitCam(ang[0], ang[1], ap));
+    const chunks = []; let mr;
+    try { mr = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 }); } catch (e) { api.info('Video kaydı başlatılamadı'); aspOv = 0; renderer.setPixelRatio(pr); resize(); return; }
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => { const blob = new Blob(chunks, { type: mime.split(';')[0] }); if (blob.size > 2000) api.saveVideo?.(blob, mime.includes('mp4') ? 'mp4' : 'webm'); else api.info('Video kaydedilemedi'); };
+    const total = buildSegs();
+    rec = { mr, cv, g: cv.getContext('2d'), W, H, pr, end: total - 0.05, title: api.title?.() || {} };
+    playing = true; api.playing(true); simT = 0; lastSeg = -1; prevPos.clear();
+    api.rec?.(true, 'Kayıt · ' + Math.ceil(total) + ' sn'); api.cap?.('');
+    mr.start(500);
+  }
+  function stopRecord() {
+    if (!rec) return; const r = rec; rec = null;
+    try { r.mr.stop(); } catch (_) { }
+    playing = false; api.playing(false); aspOv = 0;
+    renderer.setPixelRatio(r.pr); resize(); goTo(PRESET[lastPreset](), 400);
+    api.rec?.(false); lastSeg = -1; paintCourt(api.frames()[api.active()]); refreshCap();
+  }
+  function composeRec(now, fr, seg) {
+    const { g, W, H } = rec; g.drawImage(renderer.domElement, 0, 0, W, H);
+    const grd = g.createLinearGradient(0, 0, 0, 190); grd.addColorStop(0, 'rgba(0,0,0,0.78)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(0, 0, W, 190);
+    g.fillStyle = '#F7A61E'; g.fillRect(40, 50, 8, 70);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+    g.font = '800 48px "Barlow Condensed", sans-serif'; fitText(g, (rec.title.drill || 'Playbook').toUpperCase(), 64, 92, W - 104);
+    g.font = '700 26px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(255,255,255,0.82)'; fitText(g, 'PERSONALIST · PLAYBOOK' + (rec.title.team ? '  ·  ' + rec.title.team.toUpperCase() : ''), 64, 126, W - 104);
+    if (seg) { const t = `ADIM ${seg.i + 1}/${fr.length}`; g.font = '800 28px "Barlow Condensed", sans-serif'; const w = g.measureText(t).width + 28; g.fillStyle = 'rgba(15,15,15,0.75)'; g.beginPath(); g.roundRect(W - 40 - w, 156, w, 42, 21); g.fill(); g.fillStyle = '#facc15'; g.textAlign = 'center'; g.fillText(t, W - 40 - w / 2, 186); }
+    if (capText) {
+      g.font = '700 40px "Barlow Condensed", sans-serif'; g.textAlign = 'center';
+      const lines = wrapLines(g, capText, W - 120), lh = 48, bh = lines.length * lh + 34, y0 = H - 150 - bh;
+      g.fillStyle = 'rgba(10,10,10,0.8)'; g.beginPath(); g.roundRect(36, y0, W - 72, bh, 12); g.fill();
+      g.fillStyle = '#facc15'; g.fillRect(36, y0 + bh - 6, W - 72, 6);
+      g.fillStyle = '#fff'; lines.forEach((l, i) => g.fillText(l, W / 2, y0 + 50 + i * lh));
+    }
+    g.font = '700 26px "Barlow Condensed", sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,0.62)'; g.fillText('@personalist34', W - 40, H - 48);
+  }
   function syncMen(force) {
     const frames = api.frames(); const ids = new Map();
     for (const f of frames) for (const t of f.tokens) if (!ids.has(t.id)) ids.set(t.id, t);
@@ -277,7 +368,7 @@ export function createView3D(pane, api) {
     for (let i = 0; i < fr.length - 1; i++) {
       let mx = 0; for (const l of fr[i].lines) if (MOVE_TYPES.includes(l.type)) mx = Math.max(mx, pathLen(l.points));
       for (const a of fr[i].tokens) { const b = fr[i + 1].tokens.find(x => x.id === a.id); if (b) mx = Math.max(mx, Math.hypot(a.x - b.x, a.y - b.y)); }
-      const hasBall = fr[i].lines.some(l => l.type === 'pass' || l.type === 'shoot');
+      const hasBall = fr[i].lines.some(l => l.type === 'pass' || l.type === 'shoot' || l.type === 'dho');
       const dur = Math.max(hasBall ? 2.2 : 1.6, mx / 4.6); segs.push({ i, t0: t, dur, hold: 0.7 }); t += dur + 0.7;
     }
     return t;
@@ -289,25 +380,25 @@ export function createView3D(pane, api) {
     const tt = simT % total; let sg = segs[0];
     for (const s of segs) if (tt >= s.t0) sg = s;
     const local = tt - sg.t0; const t = Math.min(1, local / sg.dur);
-    return { st: stateAt(fr[sg.i], fr[sg.i + 1], t, fr[sg.i].courtType), f: fr[sg.i], seg: sg, t };
+    return { st: stateAt(fr[sg.i], fr[sg.i + 1], t, fr[sg.i].courtType, fr[sg.i - 1]), f: fr[sg.i], seg: sg, t };
   }
 
   /* kamera */
   const cam = { theta: 0, phi: 0.02, dist: 30, tx: 0, tz: 0, fov: 40 };
   let tween = null, mode = 'orbit', povId = null, look = { yaw: 0, pitch: -0.1 };
   function fitDist(phi) {
-    const a = renderer.domElement.clientWidth / Math.max(1, renderer.domElement.clientHeight);
+    const a = aspOv || renderer.domElement.clientWidth / Math.max(1, renderer.domElement.clientHeight);
     const v = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
     const needH = (L + 3.2) / 2 / v, needW = (15 + 3.2) / 2 / (v * a);
     return Math.max(needH, needW) * (phi > 0.6 ? 0.82 : 1);
   }
   // Kamerayı alanın şekline göre ayarla: saha köşeleri ve potalar ekrana sığacak en yakın mesafe
   const tmpCam = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
-  function fitCam(theta, phi) {
+  function fitCam(theta, phi, ptsOv) {
     const w = renderer.domElement.clientWidth || 600, h = renderer.domElement.clientHeight || 440;
-    tmpCam.fov = cam.fov; tmpCam.aspect = w / h; tmpCam.updateProjectionMatrix();
+    tmpCam.fov = cam.fov; tmpCam.aspect = aspOv || w / h; tmpCam.updateProjectionMatrix();
     const hz = (courtType === 'full' ? [RIM_Y, L - RIM_Y] : [RIM_Y]).map(y => y - L / 2);
-    const pts = [[-7.8, 0, -L / 2 - 0.3], [7.8, 0, -L / 2 - 0.3], [-7.8, 0, L / 2 + 0.3], [7.8, 0, L / 2 + 0.3], ...hz.map(z => [0, 4.0, z])].map(a => new THREE.Vector3(...a));
+    const pts = ptsOv || [[-7.8, 0, -L / 2 - 0.3], [7.8, 0, -L / 2 - 0.3], [-7.8, 0, L / 2 + 0.3], [7.8, 0, L / 2 + 0.3], ...hz.map(z => [0, 4.0, z])].map(a => new THREE.Vector3(...a));
     let tx = 0, tz = 0, dist = 20;
     const place = (d) => { const sp = Math.sin(phi); tmpCam.position.set(tx + d * sp * Math.sin(theta), d * Math.cos(phi), tz + d * sp * Math.cos(theta)); tmpCam.lookAt(tx, phi > 0.5 ? 1 : 0, tz); tmpCam.updateMatrixWorld(); };
     const box = d => { place(d); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { const q = p.clone().project(tmpCam); if (q.z > 1) return null; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { x0, x1, y0, y1 }; };
@@ -322,15 +413,17 @@ export function createView3D(pane, api) {
     }
     return { theta, phi, dist, tx, tz };
   }
+  let aspOv = 0, lastPreset = 'tilt';
   const PRESET = {
     top: () => ({ theta: 0, phi: 0.02, dist: fitDist(0), tx: 0, tz: 0 }),
     tilt: () => fitCam(0, 0.82),
-    tv: () => fitCam(Math.PI / 2, 1.1)
+    tv: () => fitCam(Math.PI / 2, 1.1),
+    bc: () => fitCam(Math.PI, 0.95)   // yayın: potanın arkasından, yüksekten
   };
   function goTo(p, ms = 650) { const from = { ...cam }; const t0 = performance.now(); tween = { from, to: p, t0, ms }; }
   function setCam(v) {
     if (v === 'pov') { if (!povId) { api.info('Bakmak istediğin oyuncuya dokun'); mode = 'pickpov'; } return; }
-    exitPov(); mode = 'orbit'; goTo(PRESET[v]());
+    exitPov(); mode = 'orbit'; lastPreset = v; goTo(PRESET[v]());
   }
   function exitPov() { if (povId && men.get(povId)) { const m = men.get(povId); m.head.visible = true; m.badge.visible = true; } povId = null; camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   function enterPov(id) {
@@ -374,6 +467,7 @@ export function createView3D(pane, api) {
       if (mode === 'pov') { exitPov(); mode = 'orbit'; }
       const [a, b] = [...ptrs.values()]; const y = (a.y + b.y) / 2, d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
       const dy = y - g2.y; cam.phi = THREE.MathUtils.clamp(cam.phi - dy * 0.006, 0.02, 1.38); g2.down += dy;
+      if (g2.down > 30 && cam.phi < 0.5) { riseK = Math.max(0.03, cam.phi / 0.5); riseHold = true; } else if (riseHold) riseHold = false;
       if (g2.d > 0) cam.dist = THREE.MathUtils.clamp(cam.dist * (g2.d / d), 4, 60);
       let da = ang - g2.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (cam.phi > 0.15 || Math.abs(da) > 0.02) cam.theta -= da;
       Object.assign(g2, { y, d, ang }); return;
@@ -388,13 +482,14 @@ export function createView3D(pane, api) {
   });
   const up = e => {
     ptrs.delete(e.pointerId);
-    if (g2 && ptrs.size < 2) { const wasDown = g2.down > 30; g2 = null; if (cam.phi < 0.06 && wasDown && mode === 'orbit') { api.exit(); } g1 = null; return; }
+    if (g2 && ptrs.size < 2) { const wasDown = g2.down > 30; g2 = null; riseHold = false; if (cam.phi < 0.08 && wasDown && mode === 'orbit') { riseK = 0; api.exit(); } g1 = null; return; }
     if (g1 && !g1.moved && performance.now() - g1.t < 400) {
       const r = el.getBoundingClientRect(); const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const hits = ray.intersectObjects([...men.values()].map(m => m.pick));
-      if (hits.length) enterPov(hits[0].object.userData.man.id);
-      else if (mode === 'pickpov') { mode = 'orbit'; api.info('Bir oyuncuya dokun: onun gözünden bak'); }
+      const hits = ray.intersectObjects([...men.values()].filter(m => m.g.visible).map(m => m.pick));
+      if (hits.length && mode === 'pickpov') enterPov(hits[0].object.userData.man.id);
+      else if (hits.length) { const id = hits[0].object.userData.man.id; focusId = focusId === id ? null : id; api.info(focusId ? 'Sarı halka bu oyuncuda · tekrar dokun: halka topu takip etsin' : 'Sarı halka topu takip ediyor'); }
+      else if (mode === 'pickpov') { mode = 'orbit'; api.info('👁 Oyuncu: bakmak istediğin oyuncuya dokun'); }
     }
     g1 = null;
   };
@@ -408,14 +503,18 @@ export function createView3D(pane, api) {
     if (!on) return; req = requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     if (playing) simT += dt * speed;
+    if (gestureMode && now - gestureLast > 1600) { gestureMode = false; lastPreset = gesturePref; goTo(PRESET[gesturePref](), 650); }
     const fr = api.frames(); const { st, f, seg, t } = currentState();
-    if (seg && seg.i !== lastSeg) { lastSeg = seg.i; paintCourt(f); api.setActive(seg.i); api.step(seg.i, fr.length); }
+    if (seg && seg.i !== lastSeg) { lastSeg = seg.i; paintCourt(f); api.setActive(seg.i); api.step(seg.i, fr.length); capText = f.cap || ''; api.cap(rec ? '' : capText); }
+    if (rec && playing && simT >= rec.end) stopRecord();
     if (!seg && paintedFrame !== f) paintCourt(f);
     const Lc = courtLen(st.courtType);
     const holder = st.ball?.holder;
     const ev = st.event;
     const ballXZ = st.ball ? { x: st.ball.x, y: st.ball.y } : null;
-    for (const m of men.values()) m.g.visible = false;
+    if (!riseHold && !gestureMode && riseK < 1) riseK = Math.min(1, riseK + dt / 0.85);
+    const rk = riseK * riseK * (3 - 2 * riseK);
+    for (const m of men.values()) { m.g.visible = false; m.rise = Math.max(0.02, rk); m.ring.material.opacity = 0.9 * (1 - rk); m.ring.visible = rk < 0.99; m.badge.material.opacity = rk; }
     for (const tk of st.tokens) {
       const m = men.get(tk.id); if (!m) continue; m.g.visible = true;
       const pp = prevPos.get(tk.id); const sdt = Math.max(1e-3, dt * (playing ? speed : 1));
@@ -439,6 +538,13 @@ export function createView3D(pane, api) {
         const c = clips[clip]; const ct = c.rel * c.dur + (t - ev.w0) * seg.dur;
         if (ct >= 0 && ct <= c.dur) { target = sampleClip(clip, ct, tmp); kind = clip; heading = shot ? faceTo(bk.x, bk.y) : (ev.to ? faceTo(st.tokens.find(x => x.id === ev.to)?.x ?? bk.x, st.tokens.find(x => x.id === ev.to)?.y ?? bk.y) : heading); }
       }
+      // elden teslim (DHO): veren kollarını uzatır, alan karşılar
+      if (!target && ev?.type === 'dho' && seg) {
+        if (ev.from === tk.id && t >= ev.w0 - 0.08 && t <= ev.w1) { kind = 'handoff'; const r = st.tokens.find(x => x.id === ev.to); if (r) heading = faceTo(r.x, r.y); m.ph += dt; target = pose('handoff', m.ph, tmp); }
+        else if (ev.to === tk.id && t >= ev.w0 - 0.15 && t <= ev.tw + 0.06 && m.spd < 3) { kind = 'receive'; const gv = st.tokens.find(x => x.id === ev.from); if (gv) heading = faceTo(gv.x, gv.y); m.ph += dt; target = pose('receive', m.ph, tmp); }
+      }
+      // perdeye takılan savunmacı
+      if (!target && tk.stuck) { kind = 'bump'; const sc = st.tokens.find(x => x.id === tk.stuckOn); if (sc) heading = faceTo(sc.x, sc.y); m.ph += dt * 6; target = pose('bump', m.ph, tmp); }
       if (!target) {
         if (m.spd > 0.7 && playing) {
           const slide = tk.team === 'def' && m.spd < 3.2 && ballXZ;
@@ -456,8 +562,9 @@ export function createView3D(pane, api) {
           const nextLine = tk.line;
           if (isHolder && !st.ball.air) { const dribbling = (f.lines || []).some(l => l.tokenId === tk.id && l.type === 'dribble'); kind = dribbling && playing ? 'dribble' : 'hold'; }
           else if (tk.team === 'def') kind = 'stance';
-          else if (nextLine && (nextLine.type === 'screen' || nextLine.type === 'pnr') && t > 0.95) kind = 'screen';
-          else if ((f.lines || []).some(l => l.type === 'screen' && l.tokenId === tk.id) && !playing) kind = 'screen';
+          else if (tk.screening || (nextLine && (nextLine.type === 'screen' || nextLine.type === 'pnr') && t > 0.9) || (!playing && (f.lines || []).some(l => l.type === 'screen' && l.tokenId === tk.id))) {
+            kind = 'screen'; const sd = screenDir(tk.id, f, seg ? fr[seg.i - 1] : null); if (sd != null) heading = sd;
+          }
           m.ph += dt * (kind === 'dribble' ? 9 : 1.5); target = pose(kind, m.ph, tmp);
         }
       }
@@ -475,9 +582,9 @@ export function createView3D(pane, api) {
         else p.y = 1.25 + 0.55 * Math.sin(Math.PI * u);
       } else if (b.drop != null) { p.y = RIM_H - b.drop * (RIM_H - 0.12); p.y = Math.max(0.12, p.y); }
       else if (hm && hm.g.visible) {
-        if (hm.kind === 'pass' || hm.kind === 'shot' || hm.kind === 'layup' || hm.kind === 'hold') {
+        if (hm.kind === 'pass' || hm.kind === 'shot' || hm.kind === 'layup' || hm.kind === 'hold' || hm.kind === 'handoff' || hm.kind === 'receive') {
           const l = hm.jointW('LeftHand'), r = hm.jointW('RightHand', new THREE.Vector3()); p.copy(l).add(r).multiplyScalar(0.5);
-          const fw = new THREE.Vector3(Math.sin(hm.heading), 0, Math.cos(hm.heading)); p.addScaledVector(fw, 0.1);
+          const fw = new THREE.Vector3(Math.sin(hm.heading), 0, Math.cos(hm.heading)); p.addScaledVector(fw, hm.kind === 'handoff' ? 0.16 : hm.kind === 'receive' ? 0.12 : 0.1);
           if (hm.kind === 'hold') p.y = Math.max(p.y, 1.0);
         } else if (hm.kind === 'dribble' || hm.kind === 'rundribble') {
           const r = hm.jointW('RightHand'); const fw = new THREE.Vector3(Math.sin(hm.heading), 0, Math.cos(hm.heading));
@@ -488,33 +595,60 @@ export function createView3D(pane, api) {
       ball.position.copy(p); ball.rotation.x += dt * 6;
       ballShadow.position.set(p.x, 0.013, p.z); const sc = THREE.MathUtils.clamp(1 - p.y / 6, 0.3, 1); ballShadow.scale.set(sc, sc, 1);
     } else { ball.visible = false; ballShadow.visible = false; }
+    // sarı halka: seçilen oyuncu ya da top kimdeyse
+    if (st.ball?.holder) lastHolder = st.ball.holder;
+    const fid = focusId && men.get(focusId)?.g.visible ? focusId : (st.ball?.holder || lastHolder);
+    const fm = fid && men.get(fid);
+    focusRing.visible = !!(fm && fm.g.visible && rk > 0.6 && mode !== 'pov');
+    if (focusRing.visible) { focusRing.position.set(fm.root.position.x, 0.018, fm.root.position.z); const sc = 1 + 0.05 * Math.sin(now / 170); focusRing.scale.set(sc, sc, 1); }
     applyCam(dt);
     for (const h of hoops) {
       const near = mode !== 'pov' && cam.phi > 0.35 && (camera.position.z - cam.tz) * (h.userData.z - cam.tz) > 0 && Math.abs(h.userData.z - cam.tz) > 2 && Math.abs(Math.sin(cam.theta)) < 0.7;
       if (h.userData.near !== near) { h.userData.near = near; h.traverse(o => { if (o.material) { o.material.userData.op ??= o.material.opacity; o.material.transparent = true; o.material.opacity = near ? 0.18 : o.material.userData.op; o.material.depthWrite = !near; o.material.needsUpdate = true; } }); }
     }
     renderer.render(scene, camera);
+    if (rec) composeRec(now, fr, seg);
   }
 
   function resize() {
+    if (rec) return;
     const w = pane.clientWidth, h = pane.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(pane);
 
   return {
-    show(start) {
+    show(start, pref) {
       on = true; resize();
       const f = api.frames()[api.active()];
       if (f.courtType !== courtType) buildEnv(f.courtType);
       syncMen(); buildSegs(); paintCourt(f); prevPos.clear();
       Object.assign(cam, PRESET.top()); mode = 'orbit'; exitPov();
       api.step(api.active(), api.frames().length);
-      if (start && start !== 'top') goTo(PRESET[start](), 900);
+      riseK = 0; riseHold = false; gestureMode = start === 'gesture'; gestureLast = performance.now(); gesturePref = pref || 'tilt';
+      if (!gestureMode && start && start !== 'top' && PRESET[start]) { lastPreset = start; goTo(PRESET[start](), 900); }
       last = 0; cancelAnimationFrame(req); req = requestAnimationFrame(tick);
-      api.info('Bir oyuncuya dokun: onun gözünden bak · iki parmakla aşağı kaydır: 2D');
+      refreshCap();
+      api.info('Oyuncuya dokun: sarı halka · 👁 Oyuncu: onun gözünden · iki parmakla aşağı: 2D');
     },
-    hide() { on = false; cancelAnimationFrame(req); playing = false; api.playing(false); },
+    hide() { if (rec) stopRecord(); on = false; cancelAnimationFrame(req); playing = false; api.playing(false); api.cap?.(''); },
+    // 2D'den gelen iki parmak hareketi: kamera parmağı izler, oyuncular yerden kalkar
+    gestureTilt(dy) {
+      if (!gestureMode) return; gestureLast = performance.now(); tween = null;
+      cam.phi = THREE.MathUtils.clamp(0.02 + dy * 0.0055, 0.02, 1.25); riseK = THREE.MathUtils.clamp((cam.phi - 0.02) / 0.6, 0, 1);
+    },
+    gestureEnd(pref) {
+      if (!gestureMode) return; gestureMode = false;
+      if (cam.phi < 0.16) { riseK = 0; api.exit(); return; }
+      lastPreset = pref || gesturePref; goTo(PRESET[lastPreset](), 650);
+    },
+    playFrom(i) {
+      if (api.frames().length < 2) return;
+      playing = true; api.playing(true); buildSegs(); const sg = segs.find(x => x.i === i); simT = sg ? sg.t0 : 0; lastSeg = -1; prevPos.clear();
+    },
+    refreshCap,
+    record, stopRecord,
+    recording: () => !!rec,
     refresh(force) {
       if (playing) { playing = false; api.playing(false); }
       simT = 0; prevPos.clear();
@@ -522,6 +656,7 @@ export function createView3D(pane, api) {
       if (f.courtType !== courtType) buildEnv(f.courtType);
       syncMen(force); buildSegs(); paintCourt(f); lastSeg = -1;
       if (!playing) api.step(api.active(), api.frames().length);
+      refreshCap();
     },
     resize,
     setCam,
@@ -529,9 +664,12 @@ export function createView3D(pane, api) {
       if (api.frames().length < 2) { api.info('Oynatmak için en az 2 adım gerekli'); return; }
       playing = !playing; api.playing(playing);
       if (playing) { const tot = buildSegs(); const s = segs.find(x => x.i === api.active()); simT = s ? s.t0 : 0; lastSeg = -1; prevPos.clear(); }
-      else { lastSeg = -1; paintCourt(api.frames()[api.active()]); }
+      else { lastSeg = -1; paintCourt(api.frames()[api.active()]); refreshCap(); }
     },
     setSpeed(v) { speed = v; },
+    debugCam(o) { tween = null; mode = 'orbit'; Object.assign(cam, o); },
+    debugSeek(t) { buildSegs(); playing = true; api.playing(true); simT = t; },
+    _api: api, _segs: () => segs,
     debug() { return { on, playing, simT, segs: segs.map(x => [x.i, +x.t0.toFixed(2), +x.dur.toFixed(2)]), lastSeg, men: men.size, active: api.active(), nframes: api.frames().length }; }
   };
 }
