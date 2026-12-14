@@ -158,7 +158,10 @@ def main():
     print('toplam', len(items), dict(Counter((i['kind'], i['cat']) for i in items)))
     if errs and '--force' not in sys.argv: sys.exit(1)
     if only: print('KONTROL TAMAM (dosya yazılmadı)'); return
-    out = {'v': 1, 'built': '2026-12-13', 'items': items}
+    # elle tarif edilmiş öğeler (program biçiminde, başa)
+    man = base / 'manual_items.json'
+    if man.exists(): items = json.load(open(man)) + items
+    out = {'v': 1, 'built': '2026-12-14', 'items': items}
     p = base.parent.parent / 'data' / 'pool.json'; p.parent.mkdir(exist_ok=True)
     json.dump(out, open(p, 'w'), ensure_ascii=False, separators=(',', ':'))
     print('yazıldı', p, p.stat().st_size, 'bayt')

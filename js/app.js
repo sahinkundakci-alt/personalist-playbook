@@ -744,6 +744,7 @@ function openLibrary(targetSec = aS, tab = ui.libTab || 'lib') {
     list = list.filter(d => (!cat || d.cat === cat) && (!st || (st === 'mine' ? d._mine : st === 'edited' ? d._edited : pst(d._id).st === st)) && (!lq || [d.title, d.aka, d.desc, d.points].join(' ').toLocaleLowerCase('tr').includes(lq)));
     const byUse = (a, b) => (pst(b._id).uses - pst(a._id).uses) || (pst(b._id).last - pst(a._id).last) || a.title.localeCompare(b.title, 'tr');
     list.sort(sort === 'use' ? byUse : sort === 'level' ? ((a, b) => (a.level || 1) - (b.level || 1) || a.title.localeCompare(b.title, 'tr')) : ((a, b) => a.title.localeCompare(b.title, 'tr')));
+    list = [...list.filter(d => d.pin && !pst(d._id).uses), ...list.filter(d => !(d.pin && !pst(d._id).uses))];
     const total = list.length; const shown = list.slice(0, 150);
     const ids = list.map(d => d._id);
     const item = d => {
@@ -751,7 +752,7 @@ function openLibrary(targetSec = aS, tab = ui.libTab || 'lib') {
       const meta = [c.n, d.age, d.level ? 'Seviye ' + d.level : '', d.players, (+d.duration ? +d.duration + ' dk' : ''), d.frames?.length > 1 ? d.frames.length + ' adım' : ''].filter(Boolean).join(' · ');
       return `<div class="lib-item pool" style="--cat:${c.c}" data-open="${esc(d._id)}">
         <img class="lib-thumb" data-thumb="${esc(d._id)}" alt="" src="data:,">
-        <div class="lib-main"><b>${esc(d.title || '(adsız)')}</b>${d.aka && d.aka !== d.title ? ` <small class="aka">${esc(d.aka)}</small>` : ''}${d._mine ? '<span class="mine-tag">Benim</span>' : ''}${d._edited ? '<span class="edit-tag">Düzenlendi</span>' : ''}
+        <div class="lib-main"><b>${esc(d.title || '(adsız)')}</b>${d.aka && d.aka !== d.title ? ` <small class="aka">${esc(d.aka)}</small>` : ''}${d.pin ? '<span class="mine-tag" style="background:#facc15;color:#111">YENİ · 3D DENEME</span>' : ''}${d._mine ? '<span class="mine-tag">Benim</span>' : ''}${d._edited ? '<span class="edit-tag">Düzenlendi</span>' : ''}
           <div class="lib-meta">${esc(meta)}${isPool || ps.uses ? ` · <span class="st-dot" style="background:${ST_CLR[ps.st]}"></span>${isPool ? ST_LBL[ps.st] : ''}${ps.uses ? ' · ' + ps.uses + '× kullanıldı' : ''}` : ''}</div>
           <p class="lib-desc">${esc(d.desc)}</p></div>
         <div class="lib-act"><button class="m-btn green" data-add="${esc(d._id)}">+ Güne</button><button class="m-btn" data-open-btn="${esc(d._id)}">👁 Önizle</button></div>

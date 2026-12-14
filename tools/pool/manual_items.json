@@ -1,0 +1,1099 @@
+[
+{
+"id": "pool_yarisaha_box_dho_uzunu_serbest_birak",
+"pin": true,
+"title": "Box · Uzunu Serbest Bırak (DHO + Perdeciye Perde)",
+"aka": "Box Handoff · Screen the Screener",
+"age": "U14+",
+"level": 2,
+"players": "5",
+"equip": "",
+"duration": 6,
+"intensity": 2,
+"desc": "Kutu dizilişinden kanada pas, kanatta elden teslimle (DHO) top guard'a geri döner. 5 numara 4'ün adamına perde koyar, ardından 2 numara perdeciye (5'in adamına) perde koyar; uzun potaya serbest kalır ve içeri pas alır.",
+"points": "DHO'da omuz omuza geçiş, top elden ele\nPerdeci yere sabit, kollar göğüste\n5 perdeden hemen sonra perde alır (zamanlama)\nPas, 5 dalışa geçtiği anda gelir",
+"use": "Deneme seti: 3D oynatma, altyazı ve video kaydı için örnek. Kaynak: e2a_basketball ('free the big man') videosundan uyarlandı",
+"kind": "set",
+"cat": "yarisaha",
+"frames": [
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 7.5,
+"y": 8.8
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 5.4,
+"y": 2.0
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 9.6,
+"y": 2.0
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 5.4,
+"y": 5.8
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 9.6,
+"y": 5.8
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 7.5,
+"y": 7.9
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 5.9,
+"y": 2.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 9.1,
+"y": 2.4
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.7,
+"y": 5.1
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 9.3,
+"y": 5.1
+}
+],
+"ball": {
+"x": 7.5,
+"y": 8.8,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "cut",
+"tokenId": "o3",
+"points": [
+{
+"x": 9.6,
+"y": 2.0
+},
+{
+"x": 11.6,
+"y": 3.6
+},
+{
+"x": 12.4,
+"y": 5.8
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x3",
+"points": [
+{
+"x": 9.1,
+"y": 2.4
+},
+{
+"x": 11.0,
+"y": 3.6
+},
+{
+"x": 11.8,
+"y": 5.4
+}
+]
+}
+],
+"cap": "Kutu (box) dizilişi: 3 numara bloktan kanada çıkar"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 7.5,
+"y": 8.8
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 5.4,
+"y": 2.0
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 12.4,
+"y": 5.8
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 5.4,
+"y": 5.8
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 9.6,
+"y": 5.8
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 7.5,
+"y": 7.9
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 5.9,
+"y": 2.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.8,
+"y": 5.4
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.7,
+"y": 5.1
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 9.3,
+"y": 5.1
+}
+],
+"ball": {
+"x": 7.5,
+"y": 8.8,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "pass",
+"tokenId": "o1",
+"points": [
+{
+"x": 7.5,
+"y": 8.8
+},
+{
+"x": 12.4,
+"y": 5.8
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "o1",
+"points": [
+{
+"x": 7.5,
+"y": 8.8
+},
+{
+"x": 9.4,
+"y": 8.6
+},
+{
+"x": 10.6,
+"y": 8.0
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x1",
+"points": [
+{
+"x": 7.5,
+"y": 7.9
+},
+{
+"x": 9.6,
+"y": 7.7
+},
+{
+"x": 10.3,
+"y": 7.3
+}
+]
+}
+],
+"cap": "1 kanada pas verir ve topun arkasından gelir"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 10.6,
+"y": 8.0
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 5.4,
+"y": 2.0
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 12.4,
+"y": 5.8
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 5.4,
+"y": 5.8
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 9.6,
+"y": 5.8
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 10.3,
+"y": 7.3
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 5.9,
+"y": 2.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.8,
+"y": 5.4
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.7,
+"y": 5.1
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 9.3,
+"y": 5.1
+}
+],
+"ball": {
+"x": 12.4,
+"y": 5.8,
+"holder": "o3"
+},
+"lines": [
+{
+"type": "dho",
+"tokenId": "o3",
+"points": [
+{
+"x": 12.4,
+"y": 5.8
+},
+{
+"x": 11.8,
+"y": 6.8
+},
+{
+"x": 10.99,
+"y": 7.61
+}
+],
+"to": "o1"
+},
+{
+"type": "cut",
+"tokenId": "x3",
+"points": [
+{
+"x": 11.8,
+"y": 5.4
+},
+{
+"x": 11.6,
+"y": 6.8
+}
+]
+}
+],
+"cap": "Kanatta elden teslim (DHO): 1 topu geri alır"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 10.6,
+"y": 8.0
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 5.4,
+"y": 2.0
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 5.4,
+"y": 5.8
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 9.6,
+"y": 5.8
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 10.3,
+"y": 7.3
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 5.9,
+"y": 2.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.7,
+"y": 5.1
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 9.3,
+"y": 5.1
+}
+],
+"ball": {
+"x": 10.6,
+"y": 8.0,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "dribble",
+"tokenId": "o1",
+"points": [
+{
+"x": 10.6,
+"y": 8.0
+},
+{
+"x": 9.6,
+"y": 8.9
+},
+{
+"x": 8.6,
+"y": 8.9
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x1",
+"points": [
+{
+"x": 10.3,
+"y": 7.3
+},
+{
+"x": 9.4,
+"y": 8.0
+},
+{
+"x": 8.6,
+"y": 8.1
+}
+]
+},
+{
+"type": "screen",
+"tokenId": "o5",
+"points": [
+{
+"x": 9.6,
+"y": 5.8
+},
+{
+"x": 7.6,
+"y": 5.7
+},
+{
+"x": 6.2,
+"y": 5.7
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x5",
+"points": [
+{
+"x": 9.3,
+"y": 5.1
+},
+{
+"x": 8.0,
+"y": 5.0
+},
+{
+"x": 7.0,
+"y": 5.0
+}
+]
+}
+],
+"cap": "1 ortaya sürer, 5 numara 4'ün adamına perde koyar"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 8.6,
+"y": 8.9
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 5.4,
+"y": 2.0
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 5.4,
+"y": 5.8
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 6.2,
+"y": 5.7
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 8.6,
+"y": 8.1
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 5.9,
+"y": 2.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.7,
+"y": 5.1
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 7.0,
+"y": 5.0
+}
+],
+"ball": {
+"x": 8.6,
+"y": 8.9,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "cut",
+"tokenId": "o4",
+"points": [
+{
+"x": 5.4,
+"y": 5.8
+},
+{
+"x": 5.0,
+"y": 7.0
+},
+{
+"x": 4.6,
+"y": 8.0
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x4",
+"points": [
+{
+"x": 5.7,
+"y": 5.1
+},
+{
+"x": 5.65,
+"y": 6.2
+},
+{
+"x": 5.0,
+"y": 7.4
+}
+]
+},
+{
+"type": "screen",
+"tokenId": "o2",
+"points": [
+{
+"x": 5.4,
+"y": 2.0
+},
+{
+"x": 5.9,
+"y": 3.4
+},
+{
+"x": 6.7,
+"y": 4.3
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x2",
+"points": [
+{
+"x": 5.9,
+"y": 2.4
+},
+{
+"x": 6.0,
+"y": 3.4
+}
+]
+}
+],
+"cap": "4 perdeden açılır · perdeciye perde: 2 numara 5'in adamına perde koyar"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 8.6,
+"y": 8.9
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 6.7,
+"y": 4.3
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 4.6,
+"y": 8.0
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 6.2,
+"y": 5.7
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 8.6,
+"y": 8.1
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 6.0,
+"y": 3.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.0,
+"y": 7.4
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 7.0,
+"y": 5.0
+}
+],
+"ball": {
+"x": 8.6,
+"y": 8.9,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "cut",
+"tokenId": "o5",
+"points": [
+{
+"x": 6.2,
+"y": 5.7
+},
+{
+"x": 7.6,
+"y": 4.4
+},
+{
+"x": 7.6,
+"y": 2.6
+}
+]
+},
+{
+"type": "cut",
+"tokenId": "x5",
+"points": [
+{
+"x": 7.0,
+"y": 5.0
+},
+{
+"x": 7.05,
+"y": 4.2
+},
+{
+"x": 7.2,
+"y": 3.6
+}
+]
+}
+],
+"cap": "Uzun serbest: 5 potaya dalar, X5 perdede kalır"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 8.6,
+"y": 8.9
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 6.7,
+"y": 4.3
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 4.6,
+"y": 8.0
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 7.6,
+"y": 2.6
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 8.6,
+"y": 8.1
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 6.0,
+"y": 3.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.0,
+"y": 7.4
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 7.2,
+"y": 3.6
+}
+],
+"ball": {
+"x": 8.6,
+"y": 8.9,
+"holder": "o1"
+},
+"lines": [
+{
+"type": "pass",
+"tokenId": "o1",
+"points": [
+{
+"x": 8.6,
+"y": 8.9
+},
+{
+"x": 7.6,
+"y": 2.6
+}
+]
+}
+],
+"cap": "1 içeri pas verir"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 8.6,
+"y": 8.9
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 6.7,
+"y": 4.3
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 4.6,
+"y": 8.0
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 7.6,
+"y": 2.6
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 8.6,
+"y": 8.1
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 6.0,
+"y": 3.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.0,
+"y": 7.4
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 7.2,
+"y": 3.6
+}
+],
+"ball": {
+"x": 7.6,
+"y": 2.6,
+"holder": "o5"
+},
+"lines": [
+{
+"type": "shoot",
+"tokenId": "o5",
+"points": [
+{
+"x": 7.6,
+"y": 2.6
+},
+{
+"x": 7.5,
+"y": 1.575
+}
+]
+}
+],
+"cap": "5 rahat sayı"
+},
+{
+"u": "m",
+"courtType": "half",
+"tokens": [
+{
+"id": "o1",
+"team": "off",
+"num": 1,
+"x": 8.6,
+"y": 8.9
+},
+{
+"id": "o2",
+"team": "off",
+"num": 2,
+"x": 6.7,
+"y": 4.3
+},
+{
+"id": "o3",
+"team": "off",
+"num": 3,
+"x": 10.99,
+"y": 7.61
+},
+{
+"id": "o4",
+"team": "off",
+"num": 4,
+"x": 4.6,
+"y": 8.0
+},
+{
+"id": "o5",
+"team": "off",
+"num": 5,
+"x": 7.6,
+"y": 2.6
+},
+{
+"id": "x1",
+"team": "def",
+"num": 1,
+"x": 8.6,
+"y": 8.1
+},
+{
+"id": "x2",
+"team": "def",
+"num": 2,
+"x": 6.0,
+"y": 3.4
+},
+{
+"id": "x3",
+"team": "def",
+"num": 3,
+"x": 11.6,
+"y": 6.8
+},
+{
+"id": "x4",
+"team": "def",
+"num": 4,
+"x": 5.0,
+"y": 7.4
+},
+{
+"id": "x5",
+"team": "def",
+"num": 5,
+"x": 7.2,
+"y": 3.6
+}
+],
+"ball": {
+"x": 7.5,
+"y": 1.575,
+"holder": null
+},
+"lines": []
+}
+],
+"sources": []
+}
+]

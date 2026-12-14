@@ -57,6 +57,15 @@ export function loadManken(base = './data/') {
   return loading;
 }
 
+/* ten rengi: açık–buğday tonları, numaraya göre hafif farklı */
+const TONES = [0xe3b48f, 0xd9a47c, 0xeac2a0, 0xcf9a72, 0xe0ac86];
+const skinCache = new Map();
+function skinMat(label) {
+  const n = parseInt(String(label).replace(/\D/g, ''), 10) || 0, c = TONES[n % TONES.length];
+  if (!skinCache.has(c)) skinCache.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.66, metalness: 0 }));
+  return skinCache.get(c);
+}
+
 /* forma malzemesi: takım rengi, etek/kol kenarında şerit, şort bir ton koyu */
 const clothCache = new Map();
 function clothMat(color) {
@@ -141,7 +150,8 @@ export class SkinFigure {
     const bones = D.meta.bones.map(() => new THREE.Bone());
     this.skel = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
     const mk = (geo, mat) => { const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = 'detached'; m.bind(this.skel, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = false; return m; };
-    this.body = mk(D.body, [D.mats.suit, D.mats.dark, D.mats.mark, D.mats.shoe]);
+    const skin = skinMat(label);
+    this.body = mk(D.body, [skin, skin, D.mats.mark, D.mats.shoe]);
     this.cloth = mk(D.cloth, clothMat(color));
     this.g = new THREE.Group(); this.g.add(this.body, this.cloth);
     this.numTex = numberTex(label, color);
