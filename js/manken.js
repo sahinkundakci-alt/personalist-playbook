@@ -11,6 +11,7 @@ export function loadManken(base = './data/') {
     const [meta, bin] = await Promise.all([
       fetch(base + 'manken.json').then(r => { if (!r.ok) throw new Error('manken.json'); return r.json(); }),
       fetch(base + 'manken.bin').then(r => { if (!r.ok) throw new Error('manken.bin'); return r.arrayBuffer(); })
+        .catch(() => fetch(base + 'manken_bin.json').then(r => r.json()).then(j => Uint8Array.from(atob(j.b64), c => c.charCodeAt(0)).buffer))
     ]);
     const o = meta.off, n = meta.n, cn = meta.cn;
     const i16 = (k, len) => new Int16Array(bin, o[k], len), i8 = (k, len) => new Int8Array(bin, o[k], len), u8 = (k, len) => new Uint8Array(bin, o[k], len), u16 = (k, len) => new Uint16Array(bin, o[k], len);
