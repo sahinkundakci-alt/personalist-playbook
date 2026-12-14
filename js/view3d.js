@@ -7,6 +7,7 @@ import { loadManken, mankenReady, SkinFigure } from './manken.js';
 
 const J = CLIPS.joints; const JI = Object.fromEntries(J.map((n, i) => [n, i])); const NJ = J.length;
 const RIM_H = 3.05;
+const ARMJ = new Set(['Left', 'Right'].flatMap(sd => ['ForeArm', 'Hand', 'HandMiddleEnd'].map(n => JI[sd + n])));
 
 /* ---------- hareket verisi ---------- */
 const clips = {};
@@ -80,6 +81,127 @@ function pose(kind, ph, out) {
     case 'bump': return fk({ hipY: 0.88, lean: 0.05 + 0.03 * s, legs: { Left: leg(0.45, 0.95, 0.24, -0.06), Right: leg(0.45, 0.95, 0.24, 0.04) }, arms: { Left: arm(0.5, 0.75, 1.1, 0.2), Right: arm(0.5, 0.75, 1.1, 0.2) } }, out);
     default: return fk({ hipY: 1.0 + 0.005 * s, lean: 0.08, legs: { Left: leg(0.12, 0.25, 0.07), Right: leg(0.12, 0.25, 0.07) }, arms: { Left: arm(0.14, 0.08, 0.35), Right: arm(0.14, 0.08, 0.35) } }, out);
   }
+}
+
+/* ---------- eller, top ve ideal hareketler ----------
+   Yerel uzay: x sol, y yukarı, z ileri (oyuncunun yüzü). Top yarıçapı 0.12 m.
+   Plan: { ball: topun merkezi, hands: { Left/Right: { c: topa temas yönü (merkezden avuca) | w: bilek, f: parmak yönü, palm, grip, pole } }, lift } */
+const BR = 0.12;
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const N3 = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+const lerpN = (a, b, k) => a.clone().lerp(b, k).normalize();
+const lerpV = (a, b, k) => a.clone().lerp(b, k);
+const sstep = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+function ikArm(L, side, wt, pole) {
+  const S = jp(L, side + 'Arm'), a = LEN.ua, b = LEN.fa;
+  const d0 = wt.clone().sub(S); let d = d0.length(); const u = d0.divideScalar(d || 1);
+  d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 0.02, d));
+  const ca = (a * a + d * d - b * b) / (2 * a * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+  const pv = pole.clone().addScaledVector(u, -pole.dot(u)); if (pv.lengthSq() < 1e-6) pv.set(0, -1, 0).addScaledVector(u, -u.y); pv.normalize();
+  setJ(L, side + 'ForeArm', S.clone().addScaledVector(u, a * ca).addScaledVector(pv, a * sa));
+  setJ(L, side + 'Hand', S.clone().addScaledVector(u, d));
+}
+// planı yerel eklem dizisine uygular; el yönlerini (parmak + avuç) döndürür
+function applyPlan(L, plan) {
+  const hx = {};
+  for (const side of ['Left', 'Right']) {
+    const h = plan.hands && plan.hands[side]; if (!h) continue;
+    const f = h.f.clone(); let palm, w;
+    if (h.c) {
+      const c = h.c.clone().normalize(); f.addScaledVector(c, -f.dot(c)).normalize(); palm = c.clone().negate();
+      w = plan.ball.clone().addScaledVector(c, BR + 0.03).addScaledVector(f, -0.08);
+    } else { palm = h.palm.clone().normalize(); f.addScaledVector(palm, -f.dot(palm)).normalize(); w = h.w.clone(); }
+    ikArm(L, side, w, h.pole || V3(side === 'Left' ? 0.45 : -0.45, -1, -0.35));
+    setJ(L, side + 'HandMiddleEnd', w.clone().addScaledVector(f, LEN.hd));
+    hx[side] = { f, palm, grip: h.grip || 'relax' };
+  }
+  return hx;
+}
+function liftJ(out, dy) { if (dy) for (let j = 0; j < NJ; j++) out[j * 3 + 1] += dy; return out; }
+
+// Personalist ideal şut (sağ el): tutuş → çöküş → yükseliş → tetik → bırakış (0.70) → follow-through → iniş
+const SHOT_REL = 0.70, SHOT_T = 1.3;
+const SHOT_K = [
+  { u: 0.00, hip: 0.96, lean: 0.12, f: 0.30, k: 0.62, lift: 0, B: [-0.08, 1.10, 0.30] },
+  { u: 0.22, hip: 0.86, lean: 0.22, f: 0.62, k: 1.20, lift: 0, B: [-0.09, 0.98, 0.33] },
+  { u: 0.42, hip: 0.97, lean: 0.10, f: 0.26, k: 0.52, lift: 0, B: [-0.11, 1.48, 0.24] },
+  { u: 0.58, hip: 1.00, lean: 0.06, f: 0.10, k: 0.20, lift: 0.04, B: [-0.13, 1.96, 0.17] },
+  { u: 0.70, hip: 1.02, lean: 0.04, f: 0.03, k: 0.06, lift: 0.17, B: [-0.13, 2.30, 0.33] },
+  { u: 0.86, hip: 1.02, lean: 0.05, f: 0.05, k: 0.10, lift: 0.10, B: [-0.13, 2.30, 0.33] },
+  { u: 1.00, hip: 0.93, lean: 0.12, f: 0.38, k: 0.78, lift: 0, B: [-0.13, 2.30, 0.33] }
+];
+function keyAt(K, u) {
+  let i = 0; while (i < K.length - 2 && u > K[i + 1].u) i++;
+  const a = K[i], b = K[i + 1], k = sstep(0, 1, (u - a.u) / (b.u - a.u));
+  const o = {}; for (const key of Object.keys(a)) o[key] = key === 'B' ? a.B.map((v, j) => v + (b.B[j] - v) * k) : a[key] + (b[key] - a[key]) * k;
+  return o;
+}
+function shotPose(u, out) {
+  const q = keyAt(SHOT_K, Math.max(0, Math.min(1, u)));
+  fk({ hipY: q.hip, lean: q.lean, legs: { Left: leg(q.f, q.k, 0.13, -0.03), Right: leg(q.f, q.k, 0.13, 0.06) }, arms: { Left: arm(0.2, 0.8, 1.0), Right: arm(0.2, 0.8, 1.0) } }, out);
+  liftJ(out, q.lift);
+  const B = V3(...q.B).add(V3(0, q.lift, 0)); const plan = { ball: B, hands: {}, lift: q.lift };
+  // şut eli: önce topun arkasında (W), yükselişte topun altına kayar, tetikte avuç yukarı + parmaklar geri (T)
+  const kT = sstep(0.36, 0.56, u);
+  if (u < SHOT_REL) {
+    plan.hands.Right = { c: lerpN(N3(-0.2, -0.3, -0.93), N3(0, -0.97, -0.24), kT), f: lerpN(N3(0, 1, 0.1), N3(0, 0.24, -1), kT), grip: kT > 0.5 ? 'shoot' : 'ball', pole: lerpN(N3(-0.5, -1, -0.3), N3(-0.05, -0.6, 0.8), kT) };
+    if (u > 0.6) { const kr = sstep(0.6, SHOT_REL, u); plan.hands.Right.c = lerpN(N3(0, -0.97, -0.24), N3(0, -0.6, -0.8), kr); plan.hands.Right.f = lerpN(N3(0, 0.24, -1), N3(0, 0.9, 0.42), kr); }
+    // destek eli: topun yanında, bırakıştan hemen önce ayrılır
+    if (u < SHOT_REL - 0.03) plan.hands.Left = { c: lerpN(N3(1, -0.05, -0.25), N3(1, 0, 0.05), kT), f: lerpN(N3(0, 0.7, 0.7), N3(0, 1, 0.15), kT), grip: 'ball', pole: N3(0.7, -0.8, -0.1) };
+    else plan.hands.Left = { w: B.clone().add(V3(0.2, -0.02, -0.03)), f: N3(0, 1, 0.1), palm: N3(-1, 0, 0), grip: 'target' };
+  } else {
+    // follow-through: kol uzanmış, bilek kırık, parmaklar potaya; destek eli yanda açık
+    const kf = sstep(SHOT_REL, 0.8, u), kd = sstep(0.9, 1, u);
+    const sh = jp(out, 'RightArm');
+    const wR = sh.clone().add(lerpV(V3(0.02, 0.56, 0.24), V3(0.0, 0.5, 0.3), kd));
+    plan.hands.Right = { w: wR, f: lerpN(N3(0, 0.9, 0.42), N3(0, -0.55, 0.84), kf), palm: lerpN(N3(0, -0.42, 0.9), N3(0, -0.84, -0.55), kf), grip: kf > 0.5 ? 'flick' : 'shoot', pole: N3(-0.1, -0.5, 0.8) };
+    plan.hands.Left = { w: jp(out, 'LeftArm').add(V3(0.08, 0.42, 0.2)).lerp(jp(out, 'LeftArm').add(V3(0.15, -0.1, 0.25)), kd), f: N3(0, 1, 0.2), palm: N3(-1, 0, 0), grip: 'target', pole: N3(0.7, -0.6, -0.2) };
+    plan.ball = null;
+  }
+  return plan;
+}
+// Göğüs pası (uzaksa baş üstü): tutuş → adım → itiş, bırakış 0.5 → başparmaklar aşağı
+const PASS_REL = 0.5, PASS_T = 0.9;
+function passPose(u, out, far) {
+  const step = sstep(0.15, 0.5, u), push = sstep(0.32, PASS_REL, u), back = sstep(0.8, 1, u);
+  fk({ hipY: 0.94 - 0.04 * step, lean: 0.14 + 0.14 * step, legs: { Left: leg(0.25 + 0.25 * step, 0.5 + 0.3 * step, 0.13, 0.04 + 0.22 * step), Right: leg(0.2 + 0.1 * step, 0.45 + 0.2 * step, 0.13, -0.08 * step) }, arms: { Left: arm(0.2, 0.8, 1.0), Right: arm(0.2, 0.8, 1.0) } }, out);
+  const plan = { hands: {} };
+  if (far) {
+    const B = lerpV(V3(0, 2.02, -0.02), V3(0, 2.1, 0.42), push);
+    if (u < PASS_REL) { plan.ball = B; for (const [sd, s] of [['Left', 1], ['Right', -1]]) plan.hands[sd] = { c: N3(s, 0.1, -0.45), f: N3(0, 0.8, 0.6), grip: 'ball', pole: N3(s * 0.8, -0.3, -0.4) }; }
+    else for (const [sd, s] of [['Left', 1], ['Right', -1]]) plan.hands[sd] = { w: V3(s * 0.13, 1.95 - 0.5 * back, 0.55), f: N3(0, -0.2, 1), palm: N3(s * 0.3, -0.9, 0.2), grip: 'flick', pole: N3(s * 0.6, -0.5, -0.2) };
+    return plan;
+  }
+  const B = lerpV(V3(0, 1.22, 0.27), V3(0, 1.24, 0.6), push);
+  if (u < PASS_REL) { plan.ball = B; for (const [sd, s] of [['Left', 1], ['Right', -1]]) plan.hands[sd] = { c: lerpN(N3(s, 0, -0.4), N3(s * 0.75, 0, -0.66), push), f: N3(0, 0.6, 0.8), grip: 'ball', pole: N3(s * 0.8, -1, -0.5) }; }
+  else {
+    // takip: kollar uzanmış, bilekler içe döner, başparmaklar aşağı, avuçlar dışa
+    const k = sstep(PASS_REL, 0.65, u);
+    for (const [sd, s] of [['Left', 1], ['Right', -1]]) plan.hands[sd] = { w: lerpV(V3(s * 0.14, 1.22, 0.56), V3(s * 0.2, 1.0, 0.4), back), f: lerpN(N3(0, 0.5, 0.86), N3(-s * 0.1, -0.1, 1), k), palm: lerpN(N3(-s, 0, 0.3), N3(s * 0.75, -0.25, 0.6), k), grip: k > 0.5 ? 'target' : 'ball', pole: N3(s * 0.9, -0.6, -0.2) };
+  }
+  return plan;
+}
+// el planları: duruşa göre top nerede, eller nasıl tutuyor
+function holdPlan() {   // üçlü tehdit: top şut tarafında kalça-göğüs arası
+  return { ball: V3(-0.14, 1.05, 0.3), hands: { Right: { c: N3(-0.15, -0.25, -0.95), f: N3(0, 1, 0.12), grip: 'ball', pole: N3(-0.6, -1, -0.5) }, Left: { c: N3(1, -0.05, -0.2), f: N3(0, 0.65, 0.75), grip: 'ball', pole: N3(0.7, -1, -0.2) } } };
+}
+function handoffPlan(k) { // veren: top öne uzatılmış, bir el üstte bir el altta
+  const B = V3(-0.02, 1.12, 0.36 + 0.12 * k);
+  return { ball: B, hands: { Left: { c: N3(0.25, 1, -0.1), f: N3(0, 0.1, 1), grip: 'ball', pole: N3(0.7, -0.6, -0.5) }, Right: { c: N3(-0.55, -0.8, -0.2), f: N3(0, 0.3, 1), grip: 'ball', pole: N3(-0.7, -1, -0.3) } } };
+}
+function targetPlan(h = 1.3) { // pas bekleyen: eller hedef, avuçlar topa
+  const hands = {};
+  for (const [sd, s] of [['Left', 1], ['Right', -1]]) hands[sd] = { w: V3(s * 0.12, h, 0.4), f: N3(s * 0.25, 1, 0.1), palm: N3(-s * 0.15, 0, 1), grip: 'target', pole: N3(s * 0.8, -0.8, -0.3) };
+  return { hands };
+}
+function screenPlan() { // perde: kollar göğüste çapraz, yumruk
+  return { hands: { Left: { w: V3(-0.06, 1.2, 0.2), f: N3(-1, 0.25, 0), palm: N3(0, 0, -1), grip: 'fist', pole: N3(0.6, -1, 0.2) }, Right: { w: V3(0.06, 1.25, 0.22), f: N3(1, 0.25, 0), palm: N3(0, 0, -1), grip: 'fist', pole: N3(-0.6, -1, 0.2) } } };
+}
+function dribblePlan(ph, fwd = 0.3) { // top yerden seker, el topun üstünde parmak içleriyle iter
+  const k = 0.5 + 0.5 * Math.cos(ph); const by = 0.13 + 0.74 * k;
+  const B = V3(-0.3, by, fwd);
+  const hy = Math.max(by + BR + 0.04, 0.72 + 0.12 * k);
+  return { ball: B, hands: { Right: { w: V3(-0.3, hy, fwd - 0.07), f: N3(0, -0.25, 1), palm: N3(0, -1, 0.1), grip: 'push', pole: N3(-0.8, -0.4, -0.6) } } };
 }
 
 /* ---------- yardımcı dokular ---------- */
@@ -164,16 +286,27 @@ class Mannequin {
     this.pos = new THREE.Vector2(tok.x, tok.y); this.heading = 0; this.ph = Math.random() * 6; this.clipT = 0; this.kind = 'idle';
   }
   dispose() { if (this.fig) { this.fig.dispose(); this.badge.material.map.dispose(); this.ring.material.dispose(); return; } this.g.traverse(o => { if (o.material?.map) o.material.map.dispose(); }); this.mats.forEach(m => m.dispose()); }
-  update(target, dt, X, Z, heading, smooth = 16) {
-    const k = 1 - Math.exp(-dt * smooth);
-    for (let i = 0; i < this.local.length; i++) this.local[i] += (target[i] - this.local[i]) * k;
+  update(target, dt, X, Z, heading, smooth = 16, plan = null) {
+    const hxL = plan ? applyPlan(target, plan) : null;
+    const k = 1 - Math.exp(-dt * smooth), ka = plan ? (plan.snap ? 1 : 1 - Math.exp(-dt * 40)) : k;
+    for (let j = 0; j < NJ; j++) { const kk = ARMJ.has(j) ? ka : k; for (let q = 0; q < 3; q++) { const i = j * 3 + q; this.local[i] += (target[i] - this.local[i]) * kk; } }
     let dh = heading - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * (1 - Math.exp(-dt * 9));
     const c = Math.cos(this.heading), s = Math.sin(this.heading), L = this.local, W = this.world;
     for (let j = 0; j < NJ; j++) { const lx = L[j * 3], ly = L[j * 3 + 1], lz = L[j * 3 + 2]; W[j * 3] = X + lx * c + lz * s; W[j * 3 + 1] = ly; W[j * 3 + 2] = Z - lx * s + lz * c; }
+    const toW = (v, pos) => pos ? new THREE.Vector3(X + v.x * c + v.z * s, v.y, Z - v.x * s + v.z * c) : new THREE.Vector3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+    this.ballW = plan && plan.ball ? toW(plan.ball, true) : null;
+    // el yönleri (dünya), yumuşak
+    this.hxW = this.hxW || {};
+    for (const sd of ['Left', 'Right']) {
+      const h = hxL && hxL[sd];
+      if (!h) { this.hxW[sd] = null; continue; }
+      const f = toW(h.f), palm = toW(h.palm), o = this.hxW[sd];
+      if (o) { o.f.lerp(f, ka).normalize(); o.palm.lerp(palm, ka).normalize(); o.grip = h.grip; } else this.hxW[sd] = { f, palm, grip: h.grip };
+    }
     const P = i => _a.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]);
     this.shadow.position.set(W[0], 0.012, W[2]); this.root.position.set(X, 0, Z); this.ring.position.set(X, 0.016, Z);
     if (this.fig) {
-      this.fig.update(W, this.rise, X, Z);
+      this.fig.update(W, this.rise, X, Z, this.hxW, dt);
       const he = P(JI.Head).clone(), hend = _b.set(W[JI.HeadEnd * 3], W[JI.HeadEnd * 3 + 1], W[JI.HeadEnd * 3 + 2]).clone();
       const hy = hend.clone().sub(he).normalize();
       const eye = _m.set((W[JI.LeftEye * 3] + W[JI.RightEye * 3]) / 2, (W[JI.LeftEye * 3 + 1] + W[JI.RightEye * 3 + 1]) / 2, (W[JI.LeftEye * 3 + 2] + W[JI.RightEye * 3 + 2]) / 2).clone().sub(he);
@@ -449,8 +582,9 @@ export function createView3D(pane, api) {
       return;
     }
     const sp = Math.sin(cam.phi);
-    camera.position.set(cam.tx + cam.dist * sp * Math.sin(cam.theta), cam.dist * Math.cos(cam.phi), cam.tz + cam.dist * sp * Math.cos(cam.theta));
-    camera.up.set(0, 1, 0); camera.lookAt(cam.tx, cam.phi > 0.5 ? 1 : 0, cam.tz);
+    const ty = cam.ty != null ? cam.ty : (cam.phi > 0.5 ? 1 : 0);
+    camera.position.set(cam.tx + cam.dist * sp * Math.sin(cam.theta), (cam.ty != null ? cam.ty : 0) + cam.dist * Math.cos(cam.phi), cam.tz + cam.dist * sp * Math.cos(cam.theta));
+    camera.up.set(0, 1, 0); camera.lookAt(cam.tx, ty, cam.tz);
   }
 
   /* dokunma */
@@ -530,18 +664,32 @@ export function createView3D(pane, api) {
       if (m.spd > 0.7 && playing) heading = Math.atan2(vx, vy);
       else if (tk.team === 'off') heading = isHolder ? faceTo(bk.x, bk.y) : (ballXZ ? faceTo(ballXZ.x, ballXZ.y) : faceTo(bk.x, bk.y));
       else heading = ballXZ ? faceTo(ballXZ.x, ballXZ.y) : faceTo(7.5, Lc / 2);
-      // hareket türü
-      let target;
+      // hareket türü + el planı (top, eller, parmaklar)
+      let target, plan = null;
       const evMine = ev && ev.from === tk.id && seg;
-      if (evMine) {
-        const shot = ev.type === 'shot'; const clip = shot ? (Math.hypot(bk.x - tk.x, bk.y - tk.y) < 2.8 ? 'layup' : 'shot') : 'pass';
-        const c = clips[clip]; const ct = c.rel * c.dur + (t - ev.w0) * seg.dur;
-        if (ct >= 0 && ct <= c.dur) { target = sampleClip(clip, ct, tmp); kind = clip; heading = shot ? faceTo(bk.x, bk.y) : (ev.to ? faceTo(st.tokens.find(x => x.id === ev.to)?.x ?? bk.x, st.tokens.find(x => x.id === ev.to)?.y ?? bk.y) : heading); }
+      if (evMine && (ev.type === 'shot' || ev.type === 'pass')) {
+        const sec = (t - ev.w0) * seg.dur;
+        if (ev.type === 'shot') {
+          const layup = Math.hypot(bk.x - tk.x, bk.y - tk.y) < 2.8;
+          if (layup) {
+            const c = clips.layup; const ct = c.rel * c.dur + sec;
+            if (ct >= 0 && ct <= c.dur) { target = sampleClip('layup', ct, tmp); kind = 'layup'; heading = faceTo(bk.x, bk.y); }
+          } else {
+            const u = SHOT_REL + sec / SHOT_T;
+            if (u >= 0 && u <= 1.15) { plan = shotPose(Math.min(1, u), tmp); target = tmp; kind = 'shot'; heading = faceTo(bk.x, bk.y) + 0.12; m.shotU = u; }
+          }
+        } else {
+          const to = ev.to ? st.tokens.find(x => x.id === ev.to) : null; const far = to ? Math.hypot(to.x - tk.x, to.y - tk.y) > 8.5 : false;
+          const u = PASS_REL + sec / PASS_T;
+          if (u >= 0 && u <= 1) { plan = passPose(u, tmp, far); target = tmp; kind = 'pass'; if (to) heading = faceTo(to.x, to.y); }
+        }
       }
-      // elden teslim (DHO): veren kollarını uzatır, alan karşılar
+      // pas bekleyen: eller hedef
+      const catching = ev && ev.type === 'pass' && ev.to === tk.id && seg && t >= ev.w0 - 0.12 && t < ev.w1 + 0.02;
+      // elden teslim (DHO): veren topu uzatır (bir el üstte, bir el altta), alan alttan alır
       if (!target && ev?.type === 'dho' && seg) {
-        if (ev.from === tk.id && t >= ev.w0 - 0.08 && t <= ev.w1) { kind = 'handoff'; const r = st.tokens.find(x => x.id === ev.to); if (r) heading = faceTo(r.x, r.y); m.ph += dt; target = pose('handoff', m.ph, tmp); }
-        else if (ev.to === tk.id && t >= ev.w0 - 0.15 && t <= ev.tw + 0.06 && m.spd < 3) { kind = 'receive'; const gv = st.tokens.find(x => x.id === ev.from); if (gv) heading = faceTo(gv.x, gv.y); m.ph += dt; target = pose('receive', m.ph, tmp); }
+        if (ev.from === tk.id && t >= ev.w0 - 0.08 && t < ev.tw) { kind = 'handoff'; const r = st.tokens.find(x => x.id === ev.to); if (r) heading = faceTo(r.x, r.y); m.ph += dt; target = pose('handoff', m.ph, tmp); plan = handoffPlan(ev.u); }
+        else if (ev.to === tk.id && t >= ev.w0 - 0.15 && t < ev.tw && m.spd < 3) { kind = 'receive'; const gv = st.tokens.find(x => x.id === ev.from); if (gv) heading = faceTo(gv.x, gv.y); m.ph += dt; target = pose('receive', m.ph, tmp); plan = targetPlan(1.15); }
       }
       // perdeye takılan savunmacı
       if (!target && tk.stuck) { kind = 'bump'; const sc = st.tokens.find(x => x.id === tk.stuckOn); if (sc) heading = faceTo(sc.x, sc.y); m.ph += dt * 6; target = pose('bump', m.ph, tmp); }
@@ -551,25 +699,29 @@ export function createView3D(pane, api) {
           if (slide) { m.ph += dt * speed * m.spd * 2.6; target = pose('slide', m.ph, tmp); kind = 'slide'; heading = faceTo(ballXZ.x, ballXZ.y); }
           else {
             m.clipT += dt * speed * (m.spd / 5.2); target = sampleClip('run', m.clipT, tmp); kind = 'run';
-            if (isHolder && !st.ball.air) { // koşarken dribble kolu
-              m.ph += dt * speed * 9; pose('dribble', m.ph, tmp2);
-              const cx = tmp[JI.Chest * 3], cy = tmp[JI.Chest * 3 + 1], cz = tmp[JI.Chest * 3 + 2], dx = tmp2[JI.Chest * 3], dyy = tmp2[JI.Chest * 3 + 1], dz = tmp2[JI.Chest * 3 + 2];
-              for (const n of ['RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddleEnd']) { const i = JI[n] * 3; tmp[i] = cx + tmp2[i] - dx; tmp[i + 1] = cy + tmp2[i + 1] - dyy; tmp[i + 2] = cz + tmp2[i + 2] - dz; }
-              kind = 'rundribble';
-            }
+            if (isHolder && !st.ball.air) { m.ph += dt * speed * 9; plan = dribblePlan(m.ph, 0.5); plan.snap = true; kind = 'rundribble'; }
+            else if (catching) { const to = st.tokens.find(x => x.id === ev.from); if (to) heading = faceTo(to.x, to.y); plan = targetPlan(1.25); }
           }
         } else {
           const nextLine = tk.line;
           if (isHolder && !st.ball.air) { const dribbling = (f.lines || []).some(l => l.tokenId === tk.id && l.type === 'dribble'); kind = dribbling && playing ? 'dribble' : 'hold'; }
+          else if (catching) { kind = 'receive'; const gv = st.tokens.find(x => x.id === ev.from); if (gv) heading = faceTo(gv.x, gv.y); }
           else if (tk.team === 'def') kind = 'stance';
           else if (tk.screening || (nextLine && (nextLine.type === 'screen' || nextLine.type === 'pnr') && t > 0.9) || (!playing && (f.lines || []).some(l => l.type === 'screen' && l.tokenId === tk.id))) {
             kind = 'screen'; const sd = screenDir(tk.id, f, seg ? fr[seg.i - 1] : null); if (sd != null) heading = sd;
           }
           m.ph += dt * (kind === 'dribble' ? 9 : 1.5); target = pose(kind, m.ph, tmp);
+          if (kind === 'hold') plan = holdPlan();
+          else if (kind === 'dribble') { plan = dribblePlan(m.ph, 0.32); plan.snap = true; }
+          else if (kind === 'receive') plan = targetPlan(1.28);
+          else if (kind === 'screen') plan = screenPlan();
         }
       }
       m.kind = kind;
-      m.update(target, dt, X, Z, heading, kind === 'run' || kind === 'rundribble' ? 22 : 12);
+      if (kind === 'shot' && m.shotU < SHOT_REL && plan?.ball) m.relLocal = plan.ball.clone();
+      m.update(target, dt, X, Z, heading, kind === 'run' || kind === 'rundribble' ? 22 : kind === 'shot' || kind === 'pass' ? 30 : 12, plan);
+      if (kind === 'shot' && m.shotU < SHOT_REL && m.ballW) m.relBall = m.ballW.clone();
+      if (kind === 'pass' && m.ballW) m.relBall = m.ballW.clone();
     }
     // top
     if (st.ball) {
@@ -577,10 +729,19 @@ export function createView3D(pane, api) {
       const b = st.ball; let p = new THREE.Vector3(b.x - 7.5, 0.12, b.y - Lc / 2);
       const hm = b.holder && men.get(b.holder);
       if (b.air != null) {
-        const u = b.air;
-        if (ev?.type === 'shot') { const bk = nearestBasket(st.courtType, b); const from = 2.4; p.y = from + (RIM_H + 0.15 - from) * u + 1.5 * Math.sin(Math.PI * u); }
-        else p.y = 1.25 + 0.55 * Math.sin(Math.PI * u);
+        const u = b.air; const sm = ev && men.get(ev.from); const from = sm && sm.relBall;
+        if (ev?.type === 'shot') {
+          const bk = nearestBasket(st.courtType, b); const y0 = from ? from.y : 2.4;
+          p.y = y0 + (RIM_H + 0.15 - y0) * u + 1.35 * Math.sin(Math.PI * u);
+          if (from) { const rx = bk.x - 7.5, rz = bk.y - Lc / 2; p.x = from.x + (rx - from.x) * u; p.z = from.z + (rz - from.z) * u; }
+        } else {
+          const rm = ev && men.get(ev.to);
+          const to = rm && rm.g.visible ? rm.jointW('LeftHand').add(rm.jointW('RightHand', new THREE.Vector3())).multiplyScalar(0.5).add(new THREE.Vector3(Math.sin(rm.heading) * 0.12, 0, Math.cos(rm.heading) * 0.12)) : null;
+          if (from && to) { p.lerpVectors(from, to, u); p.y += 0.25 * Math.sin(Math.PI * u); }
+          else p.y = 1.25 + 0.55 * Math.sin(Math.PI * u);
+        }
       } else if (b.drop != null) { p.y = RIM_H - b.drop * (RIM_H - 0.12); p.y = Math.max(0.12, p.y); }
+      else if (hm && hm.g.visible && hm.ballW) p.copy(hm.ballW);
       else if (hm && hm.g.visible) {
         if (hm.kind === 'pass' || hm.kind === 'shot' || hm.kind === 'layup' || hm.kind === 'hold' || hm.kind === 'handoff' || hm.kind === 'receive') {
           const l = hm.jointW('LeftHand'), r = hm.jointW('RightHand', new THREE.Vector3()); p.copy(l).add(r).multiplyScalar(0.5);
@@ -667,7 +828,7 @@ export function createView3D(pane, api) {
       else { lastSeg = -1; paintCourt(api.frames()[api.active()]); refreshCap(); }
     },
     setSpeed(v) { speed = v; },
-    debugCam(o) { tween = null; mode = 'orbit'; Object.assign(cam, o); },
+    debugCam(o) { tween = null; mode = 'orbit'; cam.ty = null; Object.assign(cam, o); },
     debugSeek(t) { buildSegs(); playing = true; api.playing(true); simT = t; },
     _api: api, _segs: () => segs,
     debug() { return { on, playing, simT, segs: segs.map(x => [x.i, +x.t0.toFixed(2), +x.dur.toFixed(2)]), lastSeg, men: men.size, active: api.active(), nframes: api.frames().length }; }

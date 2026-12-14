@@ -94,7 +94,7 @@ function numberTex(label, color) {
   g.clearRect(0, 0, 256, 256);
   const lum = new THREE.Color(color).getHSL({}).l; const ink = lum > 0.6 ? '#111827' : '#ffffff', edge = lum > 0.6 ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.35)';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '700 32px "Barlow Condensed", sans-serif'; g.fillStyle = ink; g.globalAlpha = 0.92; g.fillText('PERSONALIST', 128, 26); g.globalAlpha = 1;
+  g.font = '700 24px "Barlow Condensed", sans-serif'; g.fillStyle = ink; g.globalAlpha = 0.92; g.fillText('PERSONALIST', 128, 26); g.globalAlpha = 1;
   g.font = '800 200px "Barlow Condensed", sans-serif'; g.lineWidth = 12; g.strokeStyle = edge; g.strokeText(label, 128, 150); g.fillStyle = ink; g.fillText(label, 128, 150);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -130,11 +130,22 @@ function boneMap() {
     L.push([mx + 'Foot', our + 'Foot', our + 'ToeBase', mx + 'Foot', mx + 'ToeBase', 'hipLat', 0]);
     L.push([mx + 'ToeBase', our + 'ToeBase', our + 'ToeEnd', mx + 'ToeBase', mx + 'Toe_End', 'hipLat', 0]);
     L.push([mx + 'Toe_End', our + 'ToeBase', our + 'ToeEnd', mx + 'ToeBase', mx + 'Toe_End', 'hipLat', 0]);
-    for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) for (let k = 1; k <= 4; k++) L.push([mx + 'Hand' + f + k, our + 'Hand', our + 'HandMiddleEnd', mx + 'Hand', mx + 'HandMiddle4', 'fwdArm', 0]);
   }
   return L;
 }
 const NECK_K = 1.35;
+// Tutuş kalıpları (derece): c = parmak eklemleri (taban, orta, uç), sp = parmak açıklığı, to = başparmak karşıtlığı, tc = başparmak kıvrımı
+// Personalist PRO'daki W / Geçiş / T / T-bırakış / Serbest kalıplarının sahaya uyarlanmış hali
+export const GRIPS = {
+  relax: { c: [16, 24, 14], sp: 2, to: 12, tc: [8, 14, 8] },
+  ball: { c: [18, 22, 13], sp: 10, to: -6, tc: [4, 6, 4] },      // W: top iki elde
+  shoot: { c: [14, 18, 10], sp: 11, to: -8, tc: [4, 4, 2] },     // T: top parmak yastıklarında
+  flick: { c: [30, 34, 18], sp: 7, to: 6, tc: [10, 14, 10] },    // bırakış sonrası: parmaklar potaya, bilek kırık
+  target: { c: [5, 7, 4], sp: 13, to: -14, tc: [0, 2, 0] },      // pas bekleme: açık el
+  push: { c: [10, 14, 8], sp: 13, to: 0, tc: [4, 6, 4] },        // dripling: parmak içleriyle itiş
+  fist: { c: [80, 90, 60], sp: 0, to: 38, tc: [22, 40, 30] }     // perde: yumruk, kollar göğüste
+};
+const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'];
 // çizgi üzerinde yay uzunluğuna göre nokta
 function polyAt(pts, f, out) {
   let tot = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = pts[i].distanceTo(pts[i - 1]); seg.push(d); tot += d; }
@@ -172,11 +183,30 @@ export class SkinFigure {
     });
     this.restRot = this.map.map(r => { const m = new THREE.Matrix4(); if (r.kind === 'T') _v.copy(r.rd); else _v.subVectors(r.rb, r.ra); basis(m, _v, RREF[r.ref]); return m.transpose(); });
     this.headOff = R.Head.distanceTo(R.Neck) * NECK_K;
+    // eller: dinlenmede avuç aşağı (-y), parmaklar kol boyunca
+    this.hands = {};
+    for (const [our, mx] of [['Left', 'Right'], ['Right', 'Left']]) {
+      const H = R[mx + 'Hand'], dir = R[mx + 'HandMiddle4'].clone().sub(H).normalize(), palm = new THREE.Vector3(0, -1, 0);
+      const restRot = new THREE.Matrix4(); basis(restRot, dir, palm); restRot.transpose();
+      const side = palm.clone().cross(dir);   // avuç × parmak: açıklık yönü
+      const chains = [];
+      for (const F of [...FINGERS, 'Thumb']) {
+        const ids = [1, 2, 3, 4].map(k => bi[mx + 'Hand' + F + k]); if (ids.some(x => x === undefined)) continue;
+        const piv = [1, 2, 3, 4].map(k => R[mx + 'Hand' + F + k]);
+        const fd = piv[3].clone().sub(piv[0]).normalize();
+        const axis = fd.clone().cross(palm).normalize();      // kıvrım: parmak avuca doğru
+        const off = piv[0].clone().sub(R[mx + 'HandMiddle1']).dot(side);
+        const spSign = F === 'Middle' ? 0.25 : Math.sign(off) * (F === 'Index' ? 1 : F === 'Ring' ? 0.55 : 1.15);
+        let oppSign = 1; if (F === 'Thumb') { const t = dir.clone().cross(fd); oppSign = t.dot(palm) > 0 ? 1 : -1; }
+        chains.push({ F, ids, piv, axis, spSign, oppSign });
+      }
+      this.hands[our] = { mx, H, dir, palm, restRot, side, chains, iHand: bi[mx + 'Hand'], cur: null };
+    }
     this.mats = []; this.spine2 = new THREE.Matrix4();
   }
   dispose() { this.numTex.dispose(); this.numBack.material.dispose(); this.numBack.geometry.dispose(); this.numFront.geometry.dispose(); }
   // W: dünya eklemleri (Float32Array, JI düzeninde), k: yükselme (0..1), root: ayak noktası
-  update(W, k = 1, rx = 0, rz = 0) {
+  update(W, k = 1, rx = 0, rz = 0, hx = null, dt = 0.016) {
     const J = i => _w.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]);
     const JI = this.JI, P = n => new THREE.Vector3(W[JI[n] * 3], W[JI[n] * 3 + 1], W[JI[n] * 3 + 2]);
     const up = P('Neck1').sub(P('Spine1')).normalize();
@@ -212,10 +242,45 @@ export class SkinFigure {
       if (pre) M.premultiply(pre);
       if (r.i === this.iSpine2 || (this.iSpine2 === undefined && DATA.meta.bones[r.i] === 'Spine2')) { this.iSpine2 = r.i; this.spine2.copy(M); }
     }
-    // parmaklar: el çerçevesiyle aynı (düz parmak, hafif kavis yok)
+    // eller ve parmaklar
+    for (const side of ['Left', 'Right']) this.posHand(side, W, hx && hx[side], pre, dt);
     const D = DATA;
     this.numBack.matrix.copy(this.spine2).multiply(_m.makeTranslation(0, D.back.y, D.back.z)).multiply(_r.makeRotationY(Math.PI)); this.numBack.matrixWorldNeedsUpdate = true;
     this.numFront.matrix.copy(this.spine2).multiply(_m.makeTranslation(0, D.front.y, D.front.z)); this.numFront.matrixWorldNeedsUpdate = true;
   }
 }
+const _q1 = new THREE.Matrix4(), _q2 = new THREE.Matrix4(), _q3 = new THREE.Matrix4();
+SkinFigure.prototype.posHand = function (side, W, h, pre, dt) {
+  const H = this.hands[side]; const bones = this.skel.bones; const JI = this.JI;
+  const M = bones[H.iHand].matrixWorld;
+  if (h) {  // el yönü planla verilir: parmak doğrultusu + avuç içi
+    const w = new THREE.Vector3(W[JI[side + 'Hand'] * 3], W[JI[side + 'Hand'] * 3 + 1], W[JI[side + 'Hand'] * 3 + 2]);
+    basis(_r, h.f, h.palm);
+    M.makeTranslation(w.x, w.y, w.z).multiply(_r).multiply(H.restRot).multiply(_m.makeTranslation(-H.H.x, -H.H.y, -H.H.z));
+    if (pre) M.premultiply(pre);
+  }
+  // tutuş: kıvrımlar yumuşak geçiş
+  const g = GRIPS[(h && h.grip) || 'relax'] || GRIPS.relax;
+  const tgt = [g.c[0], g.c[1], g.c[2], g.sp, g.to, g.tc[0], g.tc[1], g.tc[2]];
+  if (!H.cur) H.cur = tgt.slice(); else { const kk = 1 - Math.exp(-dt * 14); for (let i = 0; i < tgt.length; i++) H.cur[i] += (tgt[i] - H.cur[i]) * kk; }
+  const c = H.cur, D2R = Math.PI / 180;
+  for (const ch of H.chains) {
+    const th = ch.F === 'Thumb';
+    const ang = th ? [c[5], c[6], c[7]] : [c[0], c[1], c[2]];
+    const Lm = _q1.identity();
+    for (let k = 0; k < 4; k++) {
+      if (k < 3) {
+        const p = ch.piv[k];
+        _q2.makeTranslation(p.x, p.y, p.z);
+        if (k === 0) {
+          if (th) _q2.multiply(_q3.makeRotationAxis(H.dir, ch.oppSign * c[4] * D2R));
+          else _q2.multiply(_q3.makeRotationAxis(H.palm, ch.spSign * c[3] * D2R));
+        }
+        _q2.multiply(_q3.makeRotationAxis(ch.axis, ang[k] * D2R)).multiply(_q3.makeTranslation(-p.x, -p.y, -p.z));
+        Lm.multiply(_q2);
+      }
+      bones[ch.ids[k]].matrixWorld.copy(M).multiply(Lm);
+    }
+  }
+};
 const RREF = { shLat: new THREE.Vector3(1, 0, 0), hipLat: new THREE.Vector3(1, 0, 0), eyeLat: new THREE.Vector3(1, 0, 0), fwdArm: new THREE.Vector3(0, -0.35, 1) };

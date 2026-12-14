@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önbellekten aç, arka planda güncelle
-const CACHE = 'playbook-v19-2';
+const CACHE = 'playbook-v19-3';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/court.js', 'js/timeline.js', 'js/view3d.js', 'js/clips.js', 'js/manken.js', 'data/manken.json', 'data/manken.bin', 'data/manken.jpg',
   'vendor/three.module.min.js', 'vendor/html2canvas.min.js', 'vendor/jspdf.umd.min.js',
   'fonts/bc-500.woff2', 'fonts/bc-700.woff2', 'fonts/bc-800.woff2', 'fonts/bc-ext-500.woff2', 'fonts/bc-ext-700.woff2', 'fonts/bc-ext-800.woff2',

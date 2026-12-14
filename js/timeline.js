@@ -136,7 +136,7 @@ export function stateAt(fA, fB, t, courtType, fPrev) {
     const shot = fB !== fA ? ballLine(fA, 'shoot') : null;
     if (pass || shot) {
       const L = pass || shot;
-      const w0 = pass ? 0.18 : 0.3, w1 = pass ? 0.62 : 0.78;
+      const w0 = pass ? 0.22 : 0.42, w1 = pass ? 0.62 : 0.84;
       const from = hA ? pos(hA.id) : (fA.ball || L.points[0]);
       let to;
       if (pass) to = hB ? pos(hB.id) : L.points[L.points.length - 1];
